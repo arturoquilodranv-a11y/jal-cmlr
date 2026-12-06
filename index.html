@@ -1,0 +1,2108 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>JAL CMLR</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js para gráficas de Rancho -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-200 text-slate-800 antialiased selection:bg-slate-900 selection:text-white">
+
+  <!-- Contenedor principal estilo App Móvil -->
+  <div id="app-shell" class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-2xl relative flex flex-col overflow-x-hidden">
+
+    <!-- ==================== PANTALLA DE CARGA INICIAL ==================== -->
+    <div id="loading-screen" class="fixed inset-0 z-50 max-w-md mx-auto bg-slate-900 text-white flex flex-col items-center justify-center p-6">
+      <div class="w-16 h-16 rounded-2xl bg-white/10 flex items-center justify-center mb-4 animate-pulse">
+        <i data-lucide="shield-check" class="w-8 h-8 text-emerald-400"></i>
+      </div>
+      <h1 class="text-xl font-bold tracking-tight">JAL CMLR</h1>
+      <p class="text-slate-400 text-sm mt-1">Iniciando portal institucional...</p>
+    </div>
+
+    <!-- ==================== PANTALLA DE LOGIN (RUT) ==================== -->
+    <section id="login-view" class="hidden flex-1 flex flex-col justify-between p-6 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-800 text-white min-h-screen">
+      <div class="pt-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-xs font-medium text-emerald-300 mb-5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Portal Interno JAL CMLR
+        </div>
+        <h1 class="text-3xl font-extrabold tracking-tight leading-tight">
+          Reservas y Rancho<br /><span class="text-emerald-400">en un solo lugar.</span>
+        </h1>
+        <p class="text-slate-300 text-sm mt-2 leading-relaxed">
+          Quinchos, Club Martes, Deportes, Sastrería, Peluquería y control diario de almuerzos.
+        </p>
+      </div>
+
+      <!-- Tarjeta de ingreso -->
+      <div class="bg-white text-slate-800 rounded-3xl p-6 shadow-xl my-5">
+        <h2 class="text-lg font-bold text-slate-900 mb-1">Ingreso de Personal</h2>
+        <p class="text-xs text-slate-500 mb-5">Valida tu acceso con tu RUT registrado en nómina.</p>
+
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="rut-input" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">RUT</label>
+            <div class="relative">
+              <i data-lucide="id-card" class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input
+                type="text"
+                id="rut-input"
+                placeholder="Ej: 12.345.678-9"
+                autocomplete="off"
+                inputmode="text"
+                maxlength="12"
+                required
+                class="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 font-semibold text-base focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition"
+              />
+            </div>
+            <p id="rut-error" class="hidden text-xs text-rose-600 font-medium mt-1.5"></p>
+          </div>
+
+          <div id="admin-pin-wrapper" class="hidden animate-fade-in">
+            <label for="pin-input" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+              PIN de Administrador
+            </label>
+            <div class="relative">
+              <i data-lucide="lock" class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input
+                type="password"
+                id="pin-input"
+                placeholder="Ingresa PIN (Demo: 1234)"
+                inputmode="numeric"
+                maxlength="6"
+                class="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 font-semibold text-base focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-slate-900/20 transition flex items-center justify-center gap-2"
+          >
+            <span>Ingresar al Portal</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- Accesos de prueba -->
+        <div class="mt-6 pt-5 border-t border-slate-100">
+          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2.5">Accesos rápidos de prueba</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onclick="quickDemoLogin('22.222.222-2', false)"
+              class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition"
+            >
+              <div class="text-xs font-bold text-slate-800">Entrar Usuario</div>
+              <div class="text-[11px] text-slate-500 font-mono">22.222.222-2</div>
+            </button>
+            <button
+              type="button"
+              onclick="quickDemoLogin('11.111.111-1', true)"
+              class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition"
+            >
+              <div class="text-xs font-bold text-slate-800">Entrar Admin</div>
+              <div class="text-[11px] text-slate-500 font-mono">11.111.111-1</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-center text-xs text-slate-400 pb-2">
+        Uso exclusivo para personal en nómina habilitada.
+      </p>
+    </section>
+
+    <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
+    <div id="main-app" class="hidden flex-1 flex flex-col min-h-screen">
+
+      <!-- Header Sticky -->
+      <header class="sticky top-0 z-30 bg-slate-900 text-white px-5 py-4 flex items-center justify-between shadow-md">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="header-back-btn" onclick="goBackHome()" class="hidden p-1.5 -ml-1.5 rounded-xl hover:bg-white/10 transition">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="header-title" class="text-base font-bold tracking-tight truncate">JAL CMLR</h1>
+            <p id="header-subtitle" class="text-[11px] text-slate-300 truncate"></p>
+          </div>
+        </div>
+        <button
+          onclick="logout()"
+          title="Cerrar sesión"
+          class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition flex items-center gap-1.5 text-xs font-medium"
+        >
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Salir</span>
+        </button>
+      </header>
+
+      <!-- Contenido Dinámico -->
+      <main class="flex-1 p-4 pb-24 space-y-5">
+
+        <!-- ===== TAB 1: INICIO (DASHBOARD) ===== -->
+        <section id="tab-home" class="space-y-5 animate-fade-in">
+          <!-- Tarjeta de bienvenida -->
+          <div class="bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl p-5 text-white shadow-lg relative overflow-hidden">
+            <div class="relative z-10">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span id="user-role-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                  Personal Habilitado
+                </span>
+                <span id="welcome-rut" class="text-[11px] font-mono text-slate-300"></span>
+              </div>
+              <h2 id="welcome-name" class="text-lg font-bold tracking-tight">Hola, Usuario</h2>
+              <p id="welcome-unit" class="text-xs text-slate-300 mt-0.5">Unidad</p>
+            </div>
+            <div class="absolute -right-6 -bottom-6 w-28 h-28 rounded-full bg-emerald-500/10 blur-xl"></div>
+          </div>
+
+          <!-- CATEGORÍA C: RANCHO (DESTACADO) -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5 px-1">
+              <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Alimentación</h3>
+              <span class="text-[11px] font-semibold text-emerald-600">Control de porciones</span>
+            </div>
+            <button onclick="openRanchoView()" class="w-full group text-left bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl p-4 shadow-md hover:shadow-lg active:scale-[0.99] transition flex items-center gap-4">
+              <div class="p-3.5 rounded-2xl bg-white/15 backdrop-blur-sm">
+                <i data-lucide="utensils" class="w-6 h-6 text-white"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <h4 class="font-bold text-base truncate">Rancho / Almuerzo</h4>
+                <p class="text-xs text-emerald-50 mt-0.5">Confirma tu asistencia para evitar pérdida de comida</p>
+              </div>
+              <i data-lucide="chevron-right" class="w-5 h-5 text-white/80 group-hover:translate-x-0.5 transition"></i>
+            </button>
+          </div>
+
+          <!-- CATEGORÍA A: QUINCHOS Y EVENTOS -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5 px-1">
+              <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Quinchos y Eventos</h3>
+              <span class="text-[11px] text-amber-600 font-semibold">Requiere lista invitados</span>
+            </div>
+            <div class="grid grid-cols-1 gap-3">
+              <button onclick="openSpaceBooking('quincho_jal')" class="group text-left bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm hover:shadow-md active:scale-[0.99] transition flex items-center gap-3.5">
+                <div class="p-3 rounded-2xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition">
+                  <i data-lucide="flame" class="w-5 h-5"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h4 class="font-bold text-slate-900 text-sm truncate">Quincho JAL</h4>
+                  <p class="text-xs text-slate-500">Arriendo por día • Aprobación Admin</p>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+              </button>
+
+              <button onclick="openSpaceBooking('quincho_padre_hurtado')" class="group text-left bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm hover:shadow-md active:scale-[0.99] transition flex items-center gap-3.5">
+                <div class="p-3 rounded-2xl bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white transition">
+                  <i data-lucide="trees" class="w-5 h-5"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h4 class="font-bold text-slate-900 text-sm truncate">Quincho Padre Hurtado</h4>
+                  <p class="text-xs text-slate-500">Arriendo por día • Aprobación Admin</p>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+              </button>
+
+              <button onclick="openSpaceBooking('club_martes')" class="group text-left bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm hover:shadow-md active:scale-[0.99] transition flex items-center gap-3.5">
+                <div class="p-3 rounded-2xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition">
+                  <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h4 class="font-bold text-slate-900 text-sm truncate">Sala de Eventos Club Martes</h4>
+                  <p class="text-xs text-slate-500">Celebraciones y eventos • Lista adjunta</p>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- CATEGORÍA B: DEPORTES Y SERVICIOS -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5 px-1">
+              <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Deportes y Servicios</h3>
+              <span class="text-[11px] text-slate-400 font-medium">Bloques horarios</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <button onclick="openServiceBooking('cancha_futbol')" class="group text-left bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm hover:shadow-md active:scale-[0.98] transition flex flex-col gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-green-50 text-green-600 flex items-center justify-center group-hover:bg-green-600 group-hover:text-white transition">
+                  <i data-lucide="trophy" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold text-slate-900 text-sm">Cancha Fútbol</h4>
+                  <p class="text-[11px] text-slate-500">08:00 - 22:00 (1h)</p>
+                </div>
+              </button>
+
+              <button onclick="openServiceBooking('cancha_tenis')" class="group text-left bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm hover:shadow-md active:scale-[0.98] transition flex flex-col gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-lime-50 text-lime-700 flex items-center justify-center group-hover:bg-lime-600 group-hover:text-white transition">
+                  <i data-lucide="circle-dot" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold text-slate-900 text-sm">Cancha Tenis</h4>
+                  <p class="text-[11px] text-slate-500">08:00 - 21:00 (1h)</p>
+                </div>
+              </button>
+
+              <button onclick="openServiceBooking('tatami')" class="group text-left bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm hover:shadow-md active:scale-[0.98] transition flex flex-col gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:bg-rose-600 group-hover:text-white transition">
+                  <i data-lucide="dumbbell" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold text-slate-900 text-sm">Tatami</h4>
+                  <p class="text-[11px] text-slate-500">08:00 - 21:00 (1h)</p>
+                </div>
+              </button>
+
+              <button onclick="openServiceBooking('peluqueria')" class="group text-left bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm hover:shadow-md active:scale-[0.98] transition flex flex-col gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center group-hover:bg-sky-600 group-hover:text-white transition">
+                  <i data-lucide="scissors" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold text-slate-900 text-sm">Peluquería</h4>
+                  <p class="text-[11px] text-slate-500">09:00 - 18:00 (30m)</p>
+                </div>
+              </button>
+
+              <button onclick="openServiceBooking('sastreria')" class="col-span-2 group text-left bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm hover:shadow-md active:scale-[0.99] transition flex items-center gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center group-hover:bg-slate-900 group-hover:text-white transition">
+                  <i data-lucide="shirt" class="w-5 h-5"></i>
+                </div>
+                <div class="flex-1">
+                  <h4 class="font-bold text-slate-900 text-sm">Sastrería</h4>
+                  <p class="text-[11px] text-slate-500">09:00 - 17:30 (30m) • Medidas, arreglos y retiros</p>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== VISTA CALENDARIO DE QUINCHOS Y EVENTOS ===== -->
+        <section id="view-space-calendar" class="hidden space-y-4 animate-fade-in">
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-around text-xs font-medium">
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full border-2 border-emerald-500 bg-white"></span>
+              <span class="text-slate-600">Disponible</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+              <span class="text-slate-600">Pendiente</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+              <span class="text-slate-600">Aprobado</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <button onclick="changeCalendarMonth(-1)" class="p-2 rounded-xl hover:bg-slate-100 active:scale-95 transition">
+                <i data-lucide="chevron-left" class="w-5 h-5 text-slate-700"></i>
+              </button>
+              <h3 id="calendar-month-label" class="text-base font-bold text-slate-900 capitalize">Mes Año</h3>
+              <button onclick="changeCalendarMonth(1)" class="p-2 rounded-xl hover:bg-slate-100 active:scale-95 transition">
+                <i data-lucide="chevron-right" class="w-5 h-5 text-slate-700"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400 uppercase mb-2">
+              <div>Lu</div><div>Ma</div><div>Mi</div><div>Ju</div><div>Vi</div><div>Sá</div><div>Do</div>
+            </div>
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-800 flex items-start gap-2.5">
+            <i data-lucide="file-up" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <p><strong>Importante:</strong> Para solicitar este espacio es obligatorio adjuntar la <strong>Lista de Invitados</strong> (PDF, Excel, Word, CSV o imagen).</p>
+          </div>
+        </section>
+
+        <!-- ===== VISTA DEPORTES Y SERVICIOS (BLOQUES HORARIOS) ===== -->
+        <section id="view-service-slots" class="hidden space-y-4 animate-fade-in">
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm space-y-4">
+            <div>
+              <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">1. Selecciona la fecha</h3>
+              <div id="service-dates-strip" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">2. Elige bloque horario</h3>
+                <span class="text-[11px] text-emerald-600 font-semibold">Confirmación directa</span>
+              </div>
+              <div id="service-slots-grid" class="grid grid-cols-4 gap-2"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== VISTA RANCHO (CONTROL DE ALMUERZO - COMIDA ÚNICA) ===== -->
+        <section id="view-rancho" class="hidden space-y-4 animate-fade-in">
+          <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+            <div class="flex items-center gap-3">
+              <div class="p-3 rounded-2xl bg-emerald-50 text-emerald-600">
+                <i data-lucide="utensils-crossed" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">Confirmación de Almuerzo</h3>
+                <p class="text-xs text-slate-500">Comida única • Ayúdanos a preparar las porciones exactas.</p>
+              </div>
+            </div>
+
+            <!-- Selector de fecha rápido -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1.5">Fecha de almuerzo</label>
+              <div class="flex gap-2 mb-2">
+                <button type="button" onclick="setRanchoQuickDate(0)" id="rancho-btn-today" class="flex-1 py-2 rounded-xl text-xs font-bold border transition">Hoy</button>
+                <button type="button" onclick="setRanchoQuickDate(1)" id="rancho-btn-tomorrow" class="flex-1 py-2 rounded-xl text-xs font-bold border transition">Mañana</button>
+              </div>
+              <input type="date" id="rancho-date-input" onchange="onRanchoDateChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+
+            <!-- Estado si ya está confirmado ese día -->
+            <div id="rancho-already-booked" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center gap-2 text-emerald-800 font-bold text-sm">
+                <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i>
+                <span>¡Tu almuerzo está confirmado!</span>
+              </div>
+              <div id="rancho-booked-summary" class="text-xs text-emerald-900/80 space-y-1"></div>
+              <div class="flex gap-2 pt-1">
+                <button type="button" id="rancho-view-ticket-btn" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Ver Comprobante</button>
+                <button type="button" id="rancho-cancel-btn" class="px-4 py-2.5 rounded-xl bg-white border border-rose-200 text-rose-600 text-xs font-bold">No asistiré</button>
+              </div>
+            </div>
+
+            <!-- Formulario de confirmación de Rancho -->
+            <form id="rancho-form" class="space-y-3">
+              <div id="rancho-applicant-fields"></div>
+
+              <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition">
+                Confirmar Asistencia a Almuerzo
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- ===== TAB 2: MIS RESERVAS ===== -->
+        <section id="tab-bookings" class="hidden space-y-4 animate-fade-in">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-base font-bold text-slate-900">Mis Reservas y Almuerzos</h2>
+            <span id="my-bookings-count" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">0</span>
+          </div>
+          <div id="my-bookings-list" class="space-y-3"></div>
+        </section>
+
+        <!-- ===== TAB 3: PANEL ADMINISTRADOR ===== -->
+        <section id="tab-admin" class="hidden space-y-4 animate-fade-in">
+          <!-- Sub-tabs Admin (scroll horizontal) -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar p-1 bg-slate-200/80 rounded-2xl">
+            <button id="admin-subtab-btn-rancho" onclick="switchAdminSubtab('rancho')" class="admin-subtab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition bg-white text-slate-900 shadow-sm">
+              Rancho / Porciones
+            </button>
+            <button id="admin-subtab-btn-spaces" onclick="switchAdminSubtab('spaces')" class="admin-subtab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition text-slate-600">
+              Solicitudes Espacios
+            </button>
+            <button id="admin-subtab-btn-services" onclick="switchAdminSubtab('services')" class="admin-subtab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition text-slate-600">
+              Deportes y Servicios
+            </button>
+            <button id="admin-subtab-btn-nomina" onclick="switchAdminSubtab('nomina')" class="admin-subtab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition text-slate-600">
+              Nómina RUT
+            </button>
+          </div>
+
+          <!-- SUB-TAB ADMIN 1: RANCHO / PORCIONES -->
+          <div id="admin-subtab-rancho" class="space-y-4">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-400 uppercase">Consultar fecha</label>
+                <input type="date" id="admin-rancho-date" onchange="renderAdminRancho()" class="mt-1 px-3 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              </div>
+              <button onclick="exportRanchoCSV()" class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Exportar CSV</span>
+              </button>
+            </div>
+
+            <!-- KPI Principal -->
+            <div class="bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl p-5 text-white shadow-lg">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">Total Porciones a Preparar</p>
+                  <div id="admin-rancho-total" class="text-4xl font-extrabold mt-1">0</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[11px] text-slate-400">Unidades</div>
+                  <div id="admin-rancho-units-count" class="text-2xl font-bold text-white">0</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gráfica Chart.js -->
+            <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm">
+              <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">Comensales por Unidad</h3>
+              <div class="relative h-56 w-full">
+                <canvas id="rancho-unit-chart"></canvas>
+              </div>
+            </div>
+
+            <!-- Listado detallado filtrable -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Listado de Comensales</h3>
+                <select id="admin-rancho-unit-filter" onchange="renderAdminRanchoList()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700">
+                  <option value="todas">Todas las unidades</option>
+                </select>
+              </div>
+              <div id="admin-rancho-list" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB ADMIN 2: SOLICITUDES ESPACIOS -->
+          <div id="admin-subtab-spaces" class="hidden space-y-3">
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              <button onclick="setAdminSpaceFilter('todas')" data-filter="todas" class="admin-space-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white whitespace-nowrap">Todas</button>
+              <button onclick="setAdminSpaceFilter('pendiente')" data-filter="pendiente" class="admin-space-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 whitespace-nowrap">Pendientes</button>
+              <button onclick="setAdminSpaceFilter('aprobado')" data-filter="aprobado" class="admin-space-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 whitespace-nowrap">Aprobadas</button>
+              <button onclick="setAdminSpaceFilter('rechazado')" data-filter="rechazado" class="admin-space-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 whitespace-nowrap">Rechazadas</button>
+            </div>
+            <div id="admin-spaces-list" class="space-y-3"></div>
+          </div>
+
+          <!-- SUB-TAB ADMIN 3: DEPORTES Y SERVICIOS -->
+          <div id="admin-subtab-services" class="hidden space-y-3">
+            <select id="admin-service-filter" onchange="renderAdminServices()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700">
+              <option value="todos">Todos los deportes y servicios</option>
+              <option value="cancha_futbol">Cancha de Fútbol</option>
+              <option value="cancha_tenis">Cancha de Tenis</option>
+              <option value="tatami">Tatami</option>
+              <option value="peluqueria">Peluquería</option>
+              <option value="sastreria">Sastrería</option>
+            </select>
+            <div id="admin-services-list" class="space-y-3"></div>
+          </div>
+
+          <!-- SUB-TAB ADMIN 4: NÓMINA RUT -->
+          <div id="admin-subtab-nomina" class="hidden space-y-3">
+            <div class="flex gap-2">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="nomina-search" oninput="renderAdminNomina()" placeholder="Buscar RUT, nombre o unidad..." class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              </div>
+              <button onclick="openAddNominaModal()" class="px-3.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 active:scale-95 transition">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span>Agregar</span>
+              </button>
+            </div>
+            <div id="admin-nomina-list" class="space-y-2.5"></div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Barra de Navegación Inferior Fija -->
+      <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2 flex items-center justify-around shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+        <button onclick="switchMainTab('home')" id="nav-home" class="nav-btn flex flex-col items-center gap-1 py-1 px-4 rounded-xl text-slate-900 transition">
+          <i data-lucide="home" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Inicio</span>
+        </button>
+        <button onclick="switchMainTab('bookings')" id="nav-bookings" class="nav-btn flex flex-col items-center gap-1 py-1 px-4 rounded-xl text-slate-400 transition">
+          <i data-lucide="ticket" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Mis Reservas</span>
+        </button>
+        <button onclick="switchMainTab('admin')" id="nav-admin" class="hidden nav-btn flex flex-col items-center gap-1 py-1 px-4 rounded-xl text-slate-400 transition">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Admin</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== MODAL: SOLICITAR QUINCHO / SALA EVENTOS ==================== -->
+    <div id="space-modal" class="hidden fixed inset-0 z-50 max-w-md mx-auto bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div class="w-full bg-white rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl animate-slide-up max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Solicitud de Arriendo</span>
+            <h3 id="space-modal-title" class="text-lg font-bold text-slate-900">Espacio</h3>
+          </div>
+          <button onclick="closeModal('space-modal')" class="p-2 rounded-full bg-slate-100 text-slate-500">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 mb-4 flex items-center gap-3">
+          <i data-lucide="calendar" class="w-5 h-5 text-slate-700"></i>
+          <div>
+            <div class="text-[11px] text-slate-500">Fecha seleccionada</div>
+            <div id="space-modal-date" class="text-sm font-bold text-slate-900 capitalize"></div>
+          </div>
+        </div>
+
+        <form id="space-booking-form" class="space-y-3">
+          <div id="space-applicant-fields"></div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Cant. invitados *</label>
+              <input type="number" id="space-guests" required min="1" max="300" value="25" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Motivo *</label>
+              <input type="text" id="space-notes" required placeholder="Ej: Cumpleaños" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+          </div>
+
+          <!-- Adjunto OBLIGATORIO: Lista de invitados -->
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5">
+            <label class="block text-xs font-bold text-amber-900 mb-1.5 flex items-center gap-1.5">
+              <i data-lucide="paperclip" class="w-4 h-4 text-amber-600"></i>
+              <span>Lista de Invitados (Obligatorio) *</span>
+            </label>
+            <input
+              type="file"
+              id="space-guest-file"
+              required
+              accept=".pdf,.xlsx,.xls,.docx,.doc,.csv,image/*"
+              class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
+            />
+            <p class="text-[10px] text-amber-700 mt-1.5">Formatos: PDF, Excel, Word, CSV o imagen (máx. 800 KB).</p>
+          </div>
+
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-lg transition">
+            Enviar Solicitud
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: RESERVAR DEPORTE / SERVICIO ==================== -->
+    <div id="service-modal" class="hidden fixed inset-0 z-50 max-w-md mx-auto bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div class="w-full bg-white rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl animate-slide-up max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Confirmación Inmediata</span>
+            <h3 id="service-modal-title" class="text-lg font-bold text-slate-900">Servicio</h3>
+          </div>
+          <button onclick="closeModal('service-modal')" class="p-2 rounded-full bg-slate-100 text-slate-500">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 mb-4 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="clock" class="w-5 h-5 text-slate-700"></i>
+            <div>
+              <div id="service-modal-date" class="text-xs text-slate-500 capitalize"></div>
+              <div id="service-modal-time" class="text-base font-extrabold text-slate-900"></div>
+            </div>
+          </div>
+          <span class="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">Disponible</span>
+        </div>
+
+        <form id="service-booking-form" class="space-y-3">
+          <div id="service-applicant-fields"></div>
+
+          <!-- Extra solo para Sastrería -->
+          <div id="service-sastreria-extra" class="hidden space-y-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de atención *</label>
+              <select id="service-sastreria-type" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+                <option value="Toma de medidas">Toma de medidas</option>
+                <option value="Arreglo de uniforme">Arreglo de uniforme</option>
+                <option value="Retiro">Retiro</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Observación (opcional)</label>
+            <input type="text" id="service-note" placeholder="Ej: Partido amistoso / Corte clásico..." class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-lg transition">
+            Confirmar Reserva
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: COMPROBANTE DIGITAL ==================== -->
+    <div id="ticket-modal" class="hidden fixed inset-0 z-50 max-w-md mx-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-5">
+      <div class="w-full bg-white rounded-3xl overflow-hidden shadow-2xl animate-fade-in">
+        <div class="bg-slate-900 text-white p-5 text-center relative">
+          <button onclick="closeModal('ticket-modal')" class="absolute right-4 top-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+          <div class="w-12 h-12 rounded-2xl bg-white/10 mx-auto flex items-center justify-center mb-2">
+            <i data-lucide="ticket-check" class="w-6 h-6 text-emerald-400"></i>
+          </div>
+          <h3 class="font-bold text-base">Comprobante Digital</h3>
+          <p id="ticket-id" class="text-[11px] font-mono text-slate-400 mt-0.5">#ID</p>
+        </div>
+
+        <div class="p-5 space-y-2.5 text-sm">
+          <div class="flex justify-between items-center py-1.5 border-b border-dashed border-slate-200">
+            <span class="text-slate-500 text-xs">Estado</span>
+            <span id="ticket-status"></span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500 text-xs">Servicio</span>
+            <span id="ticket-space" class="font-bold text-slate-900 text-right"></span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500 text-xs">Fecha / Horario</span>
+            <span id="ticket-date" class="font-semibold text-slate-800 text-right capitalize text-xs"></span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500 text-xs">Titular</span>
+            <span id="ticket-user" class="font-semibold text-slate-800 text-right text-xs"></span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500 text-xs">RUT / Celular</span>
+            <span id="ticket-rut" class="font-mono text-[11px] font-semibold text-slate-700 text-right"></span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500 text-xs">Unidad</span>
+            <span id="ticket-unit" class="font-semibold text-slate-800 text-xs"></span>
+          </div>
+          <div id="ticket-extra-row" class="hidden pt-2 border-t border-slate-100">
+            <span class="text-slate-500 text-xs block mb-1">Detalle</span>
+            <p id="ticket-extra" class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl"></p>
+          </div>
+        </div>
+
+        <div class="px-5 pb-5">
+          <button onclick="closeModal('ticket-modal')" class="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition">
+            Cerrar Comprobante
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: AGREGAR PERSONAL A NÓMINA ==================== -->
+    <div id="nomina-modal" class="hidden fixed inset-0 z-50 max-w-md mx-auto bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div class="w-full bg-white rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-bold text-slate-900">Agregar a Nómina</h3>
+          <button onclick="closeModal('nomina-modal')" class="p-2 rounded-full bg-slate-100 text-slate-500">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <form id="nomina-form" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">RUT *</label>
+              <input type="text" id="nomina-rut" required placeholder="12.345.678-9" maxlength="12" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Grado *</label>
+              <select id="nomina-grado" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre completo *</label>
+            <input type="text" id="nomina-name" required placeholder="Ej: Carlos Muñoz Soto" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Celular *</label>
+              <input type="tel" id="nomina-celular" required placeholder="+56 9 1234 5678" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Unidad *</label>
+              <select id="nomina-unit" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Rol</label>
+            <select id="nomina-role" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <option value="usuario">Usuario (Personal habilitado)</option>
+              <option value="admin">Administrador (PIN: 1234)</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-slate-900 text-white font-bold text-sm shadow-lg">
+            Guardar en Nómina
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFIRMACIÓN PERSONALIZADA ==================== -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 max-w-md mx-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-5">
+      <div class="w-full bg-white rounded-3xl p-6 shadow-2xl animate-fade-in">
+        <h3 id="confirm-title" class="text-base font-bold text-slate-900 mb-1">¿Estás seguro?</h3>
+        <p id="confirm-message" class="text-xs text-slate-500 mb-5">Esta acción no se puede deshacer.</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="closeModal('confirm-modal')" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">Cancelar</button>
+          <button id="confirm-ok-btn" class="py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-xs">Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[60] max-w-[90%] w-max px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold text-white flex items-center gap-2 transition-all">
+      <span id="toast-msg"></span>
+    </div>
+
+  </div>
+
+  <!-- ==================== LÓGICA JAVASCRIPT + FIREBASE ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ==================== CONFIGURACIÓN FIREBASE (JAL CMLR) ====================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'jal-cmlr';
+    const firebaseConfig = typeof __firebase_config !== 'undefined'
+      ? JSON.parse(__firebase_config)
+      : {
+          apiKey: "AIzaSyDygnHxn5V6BOen3h1jfRkYLn1au90eROs",
+          authDomain: "jal-cmlr.firebaseapp.com",
+          projectId: "jal-cmlr",
+          storageBucket: "jal-cmlr.firebasestorage.app",
+          messagingSenderId: "941033225990",
+          appId: "1:941033225990:web:b193aa8e01b8d131d6a887"
+        };
+
+    let db = null;
+    let auth = null;
+    let firebaseUser = null;
+    let useLocalFallback = false;
+    let ranchoChartInstance = null;
+
+    // ==================== CATÁLOGOS INSTITUCIONALES ====================
+    const GRADOS = ['SOM', 'SOF', 'SG1', 'SG2', 'CB1', 'CB2', 'CBO', 'SLC', 'CRL', 'TCL', 'MAY', 'CAP', 'TTE', 'STE', 'PAC', 'Civil'];
+    const UNIDADES = ['JAL CMLR', 'CEDOC', 'DIVDOC', 'CITEC', 'Escuela de Idiomas', 'ACAGUE', 'ACAPOMIL', 'HOSMIL', 'Otra'];
+
+    const SPACES = {
+      quincho_jal: { id: 'quincho_jal', name: 'Quincho JAL' },
+      quincho_padre_hurtado: { id: 'quincho_padre_hurtado', name: 'Quincho Padre Hurtado' },
+      club_martes: { id: 'club_martes', name: 'Sala de Eventos Club Martes' }
+    };
+
+    const SERVICES = {
+      cancha_futbol: { id: 'cancha_futbol', name: 'Cancha de Fútbol', start: 8, end: 22, stepMin: 60 },
+      cancha_tenis: { id: 'cancha_tenis', name: 'Cancha de Tenis', start: 8, end: 21, stepMin: 60 },
+      tatami: { id: 'tatami', name: 'Tatami', start: 8, end: 21, stepMin: 60 },
+      peluqueria: { id: 'peluqueria', name: 'Peluquería', start: 9, end: 18, stepMin: 30 },
+      sastreria: { id: 'sastreria', name: 'Sastrería', start: 9, end: 17.5, stepMin: 30 }
+    };
+
+    const state = {
+      currentUser: null,
+      nomina: [],
+      spaceBookings: [],
+      serviceBookings: [],
+      ranchoBookings: [],
+      activeTab: 'home',
+      activeSpaceId: null,
+      activeServiceId: null,
+      calendarDate: new Date(),
+      selectedSpaceDate: null,
+      selectedServiceDate: null,
+      selectedServiceTime: null,
+      adminSubtab: 'rancho',
+      adminSpaceFilter: 'todas',
+      pendingConfirmAction: null
+    };
+
+    // ==================== UTILIDADES RUT CHILENO ====================
+    function cleanRut(rut) {
+      return String(rut || '').replace(/[^0-9kK]/g, '').toUpperCase();
+    }
+
+    function formatRut(value) {
+      const clean = cleanRut(value);
+      if (clean.length <= 1) return clean;
+      return `${clean.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}-${clean.slice(-1)}`;
+    }
+
+    function validateRut(rut) {
+      const clean = cleanRut(rut);
+      if (clean.length < 7) return false;
+      const body = clean.slice(0, -1);
+      const dv = clean.slice(-1);
+      if (!/^\d+$/.test(body)) return false;
+      let sum = 0;
+      let mult = 2;
+      for (let i = body.length - 1; i >= 0; i--) {
+        sum += parseInt(body[i], 10) * mult;
+        mult = mult === 7 ? 2 : mult + 1;
+      }
+      const exp = 11 - (sum % 11);
+      const dvExp = exp === 11 ? '0' : exp === 10 ? 'K' : String(exp);
+      return dv === dvExp;
+    }
+
+    // ==================== UTILIDADES DE FECHA Y HORARIOS ====================
+    function toDateStr(date) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
+
+    function addDaysStr(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return toDateStr(d);
+    }
+
+    function formatSpanishDate(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function generateTimeSlots(startHour, endHour, stepMin) {
+      const slots = [];
+      let cur = Math.round(startHour * 60);
+      const end = Math.round(endHour * 60);
+      while (cur < end) {
+        const hh = String(Math.floor(cur / 60)).padStart(2, '0');
+        const mm = String(cur % 60).padStart(2, '0');
+        slots.push(`${hh}:${mm}`);
+        cur += stepMin;
+      }
+      return slots;
+    }
+
+    function getNextDays(count = 14) {
+      const arr = [];
+      const cur = new Date();
+      cur.setHours(0, 0, 0, 0);
+      for (let i = 0; i < count; i++) {
+        const dt = new Date(cur);
+        dt.setDate(cur.getDate() + i);
+        arr.push(dt);
+      }
+      return arr;
+    }
+
+    function getStatusBadgeHtml(status) {
+      if (status === 'aprobado') {
+        return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700">Aprobado</span>';
+      }
+      if (status === 'pendiente') {
+        return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-700">Pendiente</span>';
+      }
+      return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-700">Rechazado</span>';
+    }
+
+    // ==================== COMPONENTE REUTILIZABLE: DATOS DEL SOLICITANTE ====================
+    function renderApplicantFields(containerId, prefix, user) {
+      const u = user || {};
+      const isKnownUnit = UNIDADES.includes(u.unidad);
+      const unitSelectVal = isKnownUnit ? u.unidad : (u.unidad ? 'Otra' : UNIDADES[0]);
+      const customUnitVal = isKnownUnit ? '' : (u.unidad || '');
+
+      const gradoOpts = GRADOS.map(g => `<option value="${g}" ${u.grado === g ? 'selected' : ''}>${g}</option>`).join('');
+      const unitOpts = UNIDADES.map(un => `<option value="${un}" ${unitSelectVal === un ? 'selected' : ''}>${un}</option>`).join('');
+
+      document.getElementById(containerId).innerHTML = `
+        <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2.5">
+          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Datos obligatorios del solicitante</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Grado *</label>
+              <select id="${prefix}-grado" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900">
+                ${gradoOpts}
+              </select>
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nombre completo *</label>
+              <input type="text" id="${prefix}-nombre" required value="${u.nombre || ''}" placeholder="Nombre y apellidos" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">RUT *</label>
+              <input type="text" id="${prefix}-rut" required maxlength="12" value="${u.rut || ''}" oninput="this.value=formatRutGlobal(this.value)" placeholder="12.345.678-9" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Celular *</label>
+              <input type="tel" id="${prefix}-celular" required value="${u.celular || ''}" placeholder="+56 9 1234 5678" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Unidad *</label>
+            <select id="${prefix}-unidad" required onchange="toggleCustomUnit('${prefix}')" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900">
+              ${unitOpts}
+            </select>
+            <input type="text" id="${prefix}-unidad-otra" value="${customUnitVal}" placeholder="Especifica tu unidad..." class="${unitSelectVal === 'Otra' ? '' : 'hidden'} mt-2 w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+        </div>
+      `;
+    }
+
+    window.formatRutGlobal = formatRut;
+    window.toggleCustomUnit = function(prefix) {
+      const sel = document.getElementById(`${prefix}-unidad`);
+      const inp = document.getElementById(`${prefix}-unidad-otra`);
+      if (sel.value === 'Otra') {
+        inp.classList.remove('hidden');
+        inp.required = true;
+      } else {
+        inp.classList.add('hidden');
+        inp.required = false;
+      }
+    };
+
+    function readApplicantFields(prefix) {
+      const grado = document.getElementById(`${prefix}-grado`).value;
+      const nombre = document.getElementById(`${prefix}-nombre`).value.trim();
+      const rutRaw = document.getElementById(`${prefix}-rut`).value.trim();
+      const celular = document.getElementById(`${prefix}-celular`).value.trim();
+      const unidadSel = document.getElementById(`${prefix}-unidad`).value;
+      const unidadOtra = document.getElementById(`${prefix}-unidad-otra`).value.trim();
+      const unidad = unidadSel === 'Otra' ? unidadOtra : unidadSel;
+
+      if (!validateRut(rutRaw)) {
+        showToast('El RUT ingresado no es válido.', 'error');
+        return null;
+      }
+      if (!grado || !nombre || !celular || !unidad) {
+        showToast('Completa todos los datos obligatorios del solicitante.', 'error');
+        return null;
+      }
+      return {
+        grado,
+        nombre,
+        rut: formatRut(rutRaw),
+        rutClean: cleanRut(rutRaw),
+        celular,
+        unidad
+      };
+    }
+
+    // ==================== INICIALIZACIÓN FIREBASE + DATOS DEMO ====================
+    async function initApp() {
+      populateNominaSelects();
+      try {
+        if (firebaseConfig) {
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            firebaseUser = (await signInWithCustomToken(auth, __initial_auth_token)).user;
+          } else {
+            firebaseUser = (await signInAnonymously(auth)).user;
+          }
+          await seedInitialDataIfEmpty();
+          attachRealtimeListeners();
+        } else {
+          useLocalFallback = true;
+          seedLocalMemoryData();
+        }
+      } catch (err) {
+        console.error('Fallback local activado:', err);
+        useLocalFallback = true;
+        seedLocalMemoryData();
+      } finally {
+        document.getElementById('loading-screen').classList.add('hidden');
+        document.getElementById('login-view').classList.remove('hidden');
+        lucide.createIcons();
+      }
+    }
+
+    function populateNominaSelects() {
+      document.getElementById('nomina-grado').innerHTML = GRADOS.map(g => `<option value="${g}">${g}</option>`).join('');
+      document.getElementById('nomina-unit').innerHTML = UNIDADES.filter(u => u !== 'Otra').map(u => `<option value="${u}">${u}</option>`).join('');
+    }
+
+    function getPublicCollection(name) {
+      return collection(db, 'artifacts', appId, 'public', 'data', name);
+    }
+
+    function buildDemoRecords() {
+      const today = addDaysStr(0);
+      const tomorrow = addDaysStr(1);
+      const d3 = addDaysStr(3);
+      const d5 = addDaysStr(5);
+
+      const nomina = [
+        { id: '111111111', rut: '11.111.111-1', rutClean: '111111111', grado: 'MAY', nombre: 'Roberto Silva Paredes', celular: '+56 9 9123 4567', unidad: 'JAL CMLR', rol: 'admin', pin: '1234', activo: true },
+        { id: '222222222', rut: '22.222.222-2', rutClean: '222222222', grado: 'SG2', nombre: 'Juan Pérez Morales', celular: '+56 9 8765 4321', unidad: 'CEDOC', rol: 'usuario', activo: true },
+        { id: '154321985', rut: '15.432.198-5', rutClean: '154321985', grado: 'CB1', nombre: 'Camila Rojas Díaz', celular: '+56 9 7654 3210', unidad: 'CITEC', rol: 'usuario', activo: true }
+      ];
+
+      const sampleCsvDataUrl = 'data:text/csv;charset=utf-8,' + encodeURIComponent('Nombre,RUT\nPedro Soto,14.222.333-4\nMaría López,16.555.666-7\n');
+
+      const spaces = [
+        { id: 'sp1', espacioId: 'quincho_jal', espacioNombre: 'Quincho JAL', fecha: d3, grado: 'SG2', nombre: 'Juan Pérez Morales', rut: '22.222.222-2', rutClean: '222222222', celular: '+56 9 8765 4321', unidad: 'CEDOC', asistentes: 30, motivo: 'Almuerzo de sección', archivoNombre: 'lista_invitados_cedoc.csv', archivoData: sampleCsvDataUrl, estado: 'pendiente', createdAt: Date.now() - 50000 },
+        { id: 'sp2', espacioId: 'club_martes', espacioNombre: 'Sala de Eventos Club Martes', fecha: d5, grado: 'CAP', nombre: 'Andrea Fuentes Vidal', rut: '16.123.456-7', rutClean: '161234567', celular: '+56 9 6543 2109', unidad: 'DIVDOC', asistentes: 70, motivo: 'Aniversario unidad', archivoNombre: 'invitados_club_martes.csv', archivoData: sampleCsvDataUrl, estado: 'aprobado', createdAt: Date.now() - 80000 }
+      ];
+
+      const services = [
+        { id: 'sv1', serviceId: 'cancha_futbol', serviceNombre: 'Cancha de Fútbol', fecha: today, hora: '18:00', grado: 'SG2', nombre: 'Juan Pérez Morales', rut: '22.222.222-2', rutClean: '222222222', celular: '+56 9 8765 4321', unidad: 'CEDOC', nota: 'Partido amistad', estado: 'aprobado', createdAt: Date.now() - 30000 }
+      ];
+
+      const rancho = [
+        { fecha: today, grado: 'SG1', nombre: 'Luis Contreras', rut: '14.111.222-3', celular: '+56 9 8111 2222', unidad: 'JAL CMLR' },
+        { fecha: today, grado: 'CB1', nombre: 'Diego Morales', rut: '17.222.333-4', celular: '+56 9 8222 3333', unidad: 'JAL CMLR' },
+        { fecha: today, grado: 'SOF', nombre: 'Héctor Araya', rut: '13.333.444-5', celular: '+56 9 8333 4444', unidad: 'JAL CMLR' },
+        { fecha: today, grado: 'CB2', nombre: 'Valentina Lagos', rut: '18.444.555-6', celular: '+56 9 8444 5555', unidad: 'CEDOC' },
+        { fecha: today, grado: 'CAP', nombre: 'Matías Vergara', rut: '16.555.666-7', celular: '+56 9 8555 6666', unidad: 'CEDOC' },
+        { fecha: today, grado: 'TTE', nombre: 'Sofía Herrera', rut: '19.666.777-8', celular: '+56 9 8666 7777', unidad: 'DIVDOC' },
+        { fecha: today, grado: 'SG2', nombre: 'Patricio Núñez', rut: '15.777.888-9', celular: '+56 9 8777 8888', unidad: 'DIVDOC' },
+        { fecha: today, grado: 'CB1', nombre: 'Camila Rojas Díaz', rut: '15.432.198-5', celular: '+56 9 7654 3210', unidad: 'CITEC' },
+        { fecha: today, grado: 'PAC', nombre: 'Rodrigo Castro', rut: '14.888.999-0', celular: '+56 9 8888 9999', unidad: 'CITEC' },
+        { fecha: today, grado: 'Civil', nombre: 'Paula Méndez', rut: '17.999.000-1', celular: '+56 9 8999 0000', unidad: 'Escuela de Idiomas' },
+        { fecha: today, grado: 'MAY', nombre: 'Fernando Bravo', rut: '12.555.444-3', celular: '+56 9 9555 4444', unidad: 'ACAGUE' },
+        { fecha: today, grado: 'CB2', nombre: 'Nicolás Tapia', rut: '18.123.789-2', celular: '+56 9 9123 7892', unidad: 'HOSMIL' },
+        { fecha: tomorrow, grado: 'SG1', nombre: 'Luis Contreras', rut: '14.111.222-3', celular: '+56 9 8111 2222', unidad: 'JAL CMLR' },
+        { fecha: tomorrow, grado: 'CB2', nombre: 'Valentina Lagos', rut: '18.444.555-6', celular: '+56 9 8444 5555', unidad: 'CEDOC' },
+        { fecha: tomorrow, grado: 'CB1', nombre: 'Camila Rojas Díaz', rut: '15.432.198-5', celular: '+56 9 7654 3210', unidad: 'CITEC' },
+        { fecha: tomorrow, grado: 'TTE', nombre: 'Sofía Herrera', rut: '19.666.777-8', celular: '+56 9 8666 7777', unidad: 'DIVDOC' }
+      ].map((r, idx) => ({
+        id: `rn${idx + 1}`,
+        ...r,
+        rutClean: cleanRut(r.rut),
+        estado: 'aprobado',
+        createdAt: Date.now() - (idx * 1000)
+      }));
+
+      return { nomina, spaces, services, rancho };
+    }
+
+    function seedLocalMemoryData() {
+      const demo = buildDemoRecords();
+      state.nomina = demo.nomina;
+      state.spaceBookings = demo.spaces;
+      state.serviceBookings = demo.services;
+      state.ranchoBookings = demo.rancho;
+    }
+
+    async function seedInitialDataIfEmpty() {
+      const nominaSnap = await getDocs(getPublicCollection('nomina_habilitada'));
+      if (!nominaSnap.empty) return;
+      const demo = buildDemoRecords();
+      for (const n of demo.nomina) {
+        const { id, ...data } = n;
+        await setDoc(doc(getPublicCollection('nomina_habilitada'), id), data);
+      }
+      for (const s of demo.spaces) {
+        const { id, ...data } = s;
+        await addDoc(getPublicCollection('solicitudes_espacios'), data);
+      }
+      for (const sv of demo.services) {
+        const { id, ...data } = sv;
+        await addDoc(getPublicCollection('reservas_servicios'), data);
+      }
+      for (const r of demo.rancho) {
+        const { id, ...data } = r;
+        await addDoc(getPublicCollection('rancho_almuerzos'), data);
+      }
+    }
+
+    function attachRealtimeListeners() {
+      onSnapshot(getPublicCollection('nomina_habilitada'), (snap) => {
+        state.nomina = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        refreshActiveView();
+      });
+      onSnapshot(getPublicCollection('solicitudes_espacios'), (snap) => {
+        state.spaceBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        refreshActiveView();
+      });
+      onSnapshot(getPublicCollection('reservas_servicios'), (snap) => {
+        state.serviceBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        refreshActiveView();
+      });
+      onSnapshot(getPublicCollection('rancho_almuerzos'), (snap) => {
+        state.ranchoBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        refreshActiveView();
+      });
+    }
+
+    function refreshActiveView() {
+      if (!state.currentUser) return;
+      if (!document.getElementById('view-space-calendar').classList.contains('hidden')) renderCalendar();
+      if (!document.getElementById('view-service-slots').classList.contains('hidden')) renderServiceSlots();
+      if (!document.getElementById('view-rancho').classList.contains('hidden')) renderRanchoViewState();
+      if (!document.getElementById('tab-bookings').classList.contains('hidden')) renderMyBookings();
+      if (!document.getElementById('tab-admin').classList.contains('hidden')) renderAdminViews();
+    }
+
+    // ==================== LOGIN Y SESIÓN ====================
+    const rutInput = document.getElementById('rut-input');
+    const pinWrapper = document.getElementById('admin-pin-wrapper');
+    const pinInput = document.getElementById('pin-input');
+    const rutError = document.getElementById('rut-error');
+
+    rutInput.addEventListener('input', (e) => {
+      e.target.value = formatRut(e.target.value);
+      rutError.classList.add('hidden');
+      const found = state.nomina.find(u => u.rutClean === cleanRut(e.target.value));
+      if (found && found.rol === 'admin') {
+        pinWrapper.classList.remove('hidden');
+      } else {
+        pinWrapper.classList.add('hidden');
+        pinInput.value = '';
+      }
+    });
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const rawRut = rutInput.value.trim();
+      if (!validateRut(rawRut)) {
+        rutError.textContent = 'RUT inválido. Verifica el dígito verificador.';
+        rutError.classList.remove('hidden');
+        return;
+      }
+      const rutC = cleanRut(rawRut);
+      const user = state.nomina.find(u => u.rutClean === rutC);
+      if (!user) {
+        rutError.textContent = 'RUT no encontrado en la nómina habilitada.';
+        rutError.classList.remove('hidden');
+        return;
+      }
+      if (user.rol === 'admin') {
+        const expectedPin = user.pin || '1234';
+        if (pinInput.value.trim() !== expectedPin) {
+          rutError.textContent = 'PIN de administrador incorrecto (Demo: 1234).';
+          rutError.classList.remove('hidden');
+          pinWrapper.classList.remove('hidden');
+          return;
+        }
+      }
+      enterApp(user);
+    });
+
+    window.quickDemoLogin = function(rut, isAdmin) {
+      rutInput.value = rut;
+      if (isAdmin) {
+        pinWrapper.classList.remove('hidden');
+        pinInput.value = '1234';
+      } else {
+        pinWrapper.classList.add('hidden');
+        pinInput.value = '';
+      }
+      const user = state.nomina.find(u => u.rutClean === cleanRut(rut));
+      if (user) enterApp(user);
+    };
+
+    function enterApp(user) {
+      state.currentUser = user;
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('main-app').classList.remove('hidden');
+
+      document.getElementById('welcome-name').textContent = `Hola, ${user.grado ? user.grado + ' ' : ''}${user.nombre}`;
+      document.getElementById('welcome-unit').textContent = user.unidad || 'Personal Institucional';
+      document.getElementById('welcome-rut').textContent = user.rut;
+      document.getElementById('header-subtitle').textContent = `${user.grado || ''} ${user.nombre} • ${user.unidad || ''}`;
+
+      const badge = document.getElementById('user-role-badge');
+      const navAdmin = document.getElementById('nav-admin');
+      if (user.rol === 'admin') {
+        badge.textContent = 'Administrador';
+        badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30';
+        navAdmin.classList.remove('hidden');
+      } else {
+        badge.textContent = 'Personal Habilitado';
+        badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+        navAdmin.classList.add('hidden');
+      }
+
+      document.getElementById('admin-rancho-date').value = addDaysStr(0);
+      switchMainTab('home');
+      lucide.createIcons();
+    }
+
+    window.logout = function() {
+      state.currentUser = null;
+      rutInput.value = '';
+      pinInput.value = '';
+      pinWrapper.classList.add('hidden');
+      rutError.classList.add('hidden');
+      document.getElementById('main-app').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+    };
+
+    // ==================== NAVEGACIÓN PRINCIPAL ====================
+    function hideAllMainViews() {
+      ['tab-home', 'tab-bookings', 'tab-admin', 'view-space-calendar', 'view-service-slots', 'view-rancho'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    window.switchMainTab = function(tab) {
+      state.activeTab = tab;
+      hideAllMainViews();
+      document.getElementById('header-back-btn').classList.add('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-slate-900');
+        btn.classList.add('text-slate-400');
+      });
+      const activeNav = document.getElementById(`nav-${tab}`);
+      if (activeNav) {
+        activeNav.classList.remove('text-slate-400');
+        activeNav.classList.add('text-slate-900');
+      }
+
+      if (tab === 'home') {
+        document.getElementById('header-title').textContent = 'JAL CMLR';
+        document.getElementById('tab-home').classList.remove('hidden');
+      } else if (tab === 'bookings') {
+        document.getElementById('header-title').textContent = 'Mis Reservas';
+        document.getElementById('tab-bookings').classList.remove('hidden');
+        renderMyBookings();
+      } else if (tab === 'admin' && state.currentUser?.rol === 'admin') {
+        document.getElementById('header-title').textContent = 'Panel Administrador';
+        document.getElementById('tab-admin').classList.remove('hidden');
+        renderAdminViews();
+      }
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.goBackHome = function() {
+      switchMainTab('home');
+    };
+
+    // ==================== MÓDULO A: QUINCHOS Y SALA CLUB MARTES ====================
+    window.openSpaceBooking = function(spaceId) {
+      state.activeSpaceId = spaceId;
+      state.calendarDate = new Date();
+      hideAllMainViews();
+      document.getElementById('header-title').textContent = SPACES[spaceId].name;
+      document.getElementById('header-back-btn').classList.remove('hidden');
+      document.getElementById('view-space-calendar').classList.remove('hidden');
+      renderCalendar();
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.changeCalendarMonth = function(delta) {
+      state.calendarDate = new Date(state.calendarDate.getFullYear(), state.calendarDate.getMonth() + delta, 1);
+      renderCalendar();
+    };
+
+    function renderCalendar() {
+      const year = state.calendarDate.getFullYear();
+      const month = state.calendarDate.getMonth();
+      const monthName = new Date(year, month, 1).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
+      document.getElementById('calendar-month-label').textContent = monthName;
+
+      const firstDay = new Date(year, month, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7; // Lunes = 0
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayStr = addDaysStr(0);
+
+      const spaceBookings = state.spaceBookings.filter(b => b.espacioId === state.activeSpaceId && b.estado !== 'rechazado');
+      const grid = document.getElementById('calendar-grid');
+      let html = '';
+
+      for (let i = 0; i < startOffset; i++) {
+        html += '<div></div>';
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const isPast = dStr < todayStr;
+        const booking = spaceBookings.find(b => b.fecha === dStr);
+
+        let cls = 'aspect-square rounded-2xl flex flex-col items-center justify-center text-xs font-bold transition ';
+        let onclick = '';
+
+        if (isPast) {
+          cls += 'bg-slate-100 text-slate-300 cursor-not-allowed';
+        } else if (booking && booking.estado === 'aprobado') {
+          cls += 'bg-rose-500 text-white shadow-sm cursor-not-allowed';
+        } else if (booking && booking.estado === 'pendiente') {
+          cls += 'bg-amber-400 text-amber-950 shadow-sm cursor-not-allowed';
+        } else {
+          cls += 'bg-white border-2 border-emerald-500/70 text-slate-800 hover:bg-emerald-50 active:scale-95 cursor-pointer';
+          onclick = `onclick="openSpaceModal('${dStr}')"`;
+        }
+
+        html += `<button type="button" class="${cls}" ${onclick}>${day}</button>`;
+      }
+
+      grid.innerHTML = html;
+    }
+
+    window.openSpaceModal = function(dateStr) {
+      state.selectedSpaceDate = dateStr;
+      document.getElementById('space-modal-title').textContent = SPACES[state.activeSpaceId].name;
+      document.getElementById('space-modal-date').textContent = formatSpanishDate(dateStr);
+      renderApplicantFields('space-applicant-fields', 'sp', state.currentUser);
+      document.getElementById('space-guests').value = '25';
+      document.getElementById('space-notes').value = '';
+      document.getElementById('space-guest-file').value = '';
+      document.getElementById('space-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    document.getElementById('space-booking-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const applicant = readApplicantFields('sp');
+      if (!applicant) return;
+
+      const fileInput = document.getElementById('space-guest-file');
+      const file = fileInput.files[0];
+      if (!file) {
+        return showToast('Debes adjuntar la Lista de Invitados.', 'error');
+      }
+      if (file.size > 800 * 1024) {
+        return showToast('El archivo supera el máximo permitido de 800 KB.', 'error');
+      }
+
+      const conflict = state.spaceBookings.find(
+        b => b.espacioId === state.activeSpaceId && b.fecha === state.selectedSpaceDate && b.estado !== 'rechazado'
+      );
+      if (conflict) {
+        return showToast('Esta fecha ya fue solicitada recientemente.', 'error');
+      }
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const payload = {
+          espacioId: state.activeSpaceId,
+          espacioNombre: SPACES[state.activeSpaceId].name,
+          fecha: state.selectedSpaceDate,
+          ...applicant,
+          asistentes: parseInt(document.getElementById('space-guests').value, 10) || 1,
+          motivo: document.getElementById('space-notes').value.trim(),
+          archivoNombre: file.name,
+          archivoData: reader.result,
+          estado: 'pendiente',
+          createdAt: Date.now()
+        };
+
+        try {
+          if (useLocalFallback) {
+            state.spaceBookings.push({ id: `sp_${Date.now()}`, ...payload });
+          } else {
+            await addDoc(getPublicCollection('solicitudes_espacios'), payload);
+          }
+          closeModal('space-modal');
+          renderCalendar();
+          showToast('Solicitud enviada. Queda pendiente de aprobación.', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Error al guardar la solicitud.', 'error');
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // ==================== MÓDULO B: DEPORTES Y SERVICIOS ====================
+    window.openServiceBooking = function(serviceId) {
+      state.activeServiceId = serviceId;
+      state.selectedServiceDate = addDaysStr(0);
+      hideAllMainViews();
+      document.getElementById('header-title').textContent = SERVICES[serviceId].name;
+      document.getElementById('header-back-btn').classList.remove('hidden');
+      document.getElementById('view-service-slots').classList.remove('hidden');
+      renderServiceDatesStrip();
+      renderServiceSlots();
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    function renderServiceDatesStrip() {
+      const days = getNextDays(14);
+      const strip = document.getElementById('service-dates-strip');
+      strip.innerHTML = days.map(d => {
+        const dStr = toDateStr(d);
+        const isSel = dStr === state.selectedServiceDate;
+        const wk = d.toLocaleDateString('es-CL', { weekday: 'short' }).replace('.', '');
+        const num = d.getDate();
+        const cls = isSel
+          ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-400';
+        return `
+          <button type="button" onclick="selectServiceDate('${dStr}')" class="shrink-0 w-14 py-2.5 rounded-2xl border flex flex-col items-center gap-0.5 transition ${cls}">
+            <span class="text-[10px] font-semibold uppercase opacity-80">${wk}</span>
+            <span class="text-sm font-extrabold">${num}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    window.selectServiceDate = function(dateStr) {
+      state.selectedServiceDate = dateStr;
+      renderServiceDatesStrip();
+      renderServiceSlots();
+    };
+
+    function renderServiceSlots() {
+      const cfg = SERVICES[state.activeServiceId];
+      if (!cfg) return;
+      const slots = generateTimeSlots(cfg.start, cfg.end, cfg.stepMin);
+      const taken = state.serviceBookings
+        .filter(b => b.serviceId === state.activeServiceId && b.fecha === state.selectedServiceDate && b.estado !== 'rechazado')
+        .map(b => b.hora);
+
+      const grid = document.getElementById('service-slots-grid');
+      grid.innerHTML = slots.map(time => {
+        const isTaken = taken.includes(time);
+        if (isTaken) {
+          return `<button type="button" disabled class="py-2.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold line-through cursor-not-allowed">${time}</button>`;
+        }
+        return `<button type="button" onclick="openServiceModal('${time}')" class="py-2.5 rounded-xl bg-white border border-emerald-500/60 text-slate-800 hover:bg-emerald-50 active:scale-95 text-xs font-bold transition">${time}</button>`;
+      }).join('');
+    }
+
+    window.openServiceModal = function(timeStr) {
+      state.selectedServiceTime = timeStr;
+      document.getElementById('service-modal-title').textContent = SERVICES[state.activeServiceId].name;
+      document.getElementById('service-modal-date').textContent = formatSpanishDate(state.selectedServiceDate);
+      document.getElementById('service-modal-time').textContent = timeStr + ' hrs';
+      renderApplicantFields('service-applicant-fields', 'sv', state.currentUser);
+      document.getElementById('service-note').value = '';
+
+      const sastreriaExtra = document.getElementById('service-sastreria-extra');
+      if (state.activeServiceId === 'sastreria') {
+        sastreriaExtra.classList.remove('hidden');
+      } else {
+        sastreriaExtra.classList.add('hidden');
+      }
+
+      document.getElementById('service-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    document.getElementById('service-booking-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const applicant = readApplicantFields('sv');
+      if (!applicant) return;
+
+      const conflict = state.serviceBookings.find(
+        b => b.serviceId === state.activeServiceId && b.fecha === state.selectedServiceDate && b.hora === state.selectedServiceTime && b.estado !== 'rechazado'
+      );
+      if (conflict) {
+        return showToast('Ese bloque horario acaba de ser tomado.', 'error');
+      }
+
+      let nota = document.getElementById('service-note').value.trim();
+      if (state.activeServiceId === 'sastreria') {
+        const tipo = document.getElementById('service-sastreria-type').value;
+        nota = nota ? `${tipo} • ${nota}` : tipo;
+      }
+
+      const payload = {
+        serviceId: state.activeServiceId,
+        serviceNombre: SERVICES[state.activeServiceId].name,
+        fecha: state.selectedServiceDate,
+        hora: state.selectedServiceTime,
+        ...applicant,
+        nota,
+        estado: 'aprobado',
+        createdAt: Date.now()
+      };
+
+      try {
+        if (useLocalFallback) {
+          state.serviceBookings.push({ id: `sv_${Date.now()}`, ...payload });
+        } else {
+          await addDoc(getPublicCollection('reservas_servicios'), payload);
+        }
+        closeModal('service-modal');
+        renderServiceSlots();
+        showToast('¡Reserva confirmada con éxito!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al confirmar la reserva.', 'error');
+      }
+    });
+
+    // ==================== MÓDULO C: RANCHO (COMIDA ÚNICA) ====================
+    window.openRanchoView = function() {
+      hideAllMainViews();
+      document.getElementById('header-title').textContent = 'Rancho / Almuerzo';
+      document.getElementById('header-back-btn').classList.remove('hidden');
+      document.getElementById('view-rancho').classList.remove('hidden');
+      setRanchoQuickDate(0);
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.setRanchoQuickDate = function(offsetDays) {
+      const target = addDaysStr(offsetDays);
+      document.getElementById('rancho-date-input').value = target;
+      onRanchoDateChange();
+    };
+
+    window.onRanchoDateChange = function() {
+      const val = document.getElementById('rancho-date-input').value || addDaysStr(0);
+      const today = addDaysStr(0);
+      const tomorrow = addDaysStr(1);
+
+      const btnToday = document.getElementById('rancho-btn-today');
+      const btnTomorrow = document.getElementById('rancho-btn-tomorrow');
+
+      btnToday.className = val === today
+        ? 'flex-1 py-2 rounded-xl text-xs font-bold border bg-slate-900 text-white border-slate-900 transition'
+        : 'flex-1 py-2 rounded-xl text-xs font-bold border bg-white text-slate-600 border-slate-200 transition';
+      btnTomorrow.className = val === tomorrow
+        ? 'flex-1 py-2 rounded-xl text-xs font-bold border bg-slate-900 text-white border-slate-900 transition'
+        : 'flex-1 py-2 rounded-xl text-xs font-bold border bg-white text-slate-600 border-slate-200 transition';
+
+      renderRanchoViewState();
+    };
+
+    function renderRanchoViewState() {
+      const dateStr = document.getElementById('rancho-date-input').value || addDaysStr(0);
+      const existing = state.ranchoBookings.find(
+        r => r.fecha === dateStr && r.rutClean === state.currentUser.rutClean
+      );
+
+      const box = document.getElementById('rancho-already-booked');
+      const form = document.getElementById('rancho-form');
+
+      if (existing) {
+        box.classList.remove('hidden');
+        form.classList.add('hidden');
+        document.getElementById('rancho-booked-summary').innerHTML = `
+          <div><strong>Fecha:</strong> <span class="capitalize">${formatSpanishDate(existing.fecha)}</span></div>
+          <div><strong>Unidad:</strong> ${existing.unidad} • <strong>Almuerzo confirmado (Comida única)</strong></div>
+        `;
+        document.getElementById('rancho-view-ticket-btn').onclick = () => openTicketModal({ ...existing, tipo: 'rancho', espacioNombre: 'Rancho - Almuerzo' });
+        document.getElementById('rancho-cancel-btn').onclick = () => requestCancelBooking(existing.id, 'rancho');
+      } else {
+        box.classList.add('hidden');
+        form.classList.remove('hidden');
+        renderApplicantFields('rancho-applicant-fields', 'rn', state.currentUser);
+      }
+      lucide.createIcons();
+    }
+
+    document.getElementById('rancho-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const dateStr = document.getElementById('rancho-date-input').value || addDaysStr(0);
+      const applicant = readApplicantFields('rn');
+      if (!applicant) return;
+
+      const duplicate = state.ranchoBookings.find(
+        r => r.fecha === dateStr && r.rutClean === applicant.rutClean
+      );
+      if (duplicate) {
+        return showToast('Este RUT ya tiene confirmado su almuerzo para esta fecha.', 'error');
+      }
+
+      const payload = {
+        fecha: dateStr,
+        ...applicant,
+        estado: 'aprobado',
+        createdAt: Date.now()
+      };
+
+      try {
+        if (useLocalFallback) {
+          state.ranchoBookings.push({ id: `rn_${Date.now()}`, ...payload });
+        } else {
+          await addDoc(getPublicCollection('rancho_almuerzos'), payload);
+        }
+        renderRanchoViewState();
+        showToast('¡Almuerzo confirmado! Gracias por avisar.', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al registrar almuerzo.', 'error');
+      }
+    });
+
+    // ==================== TAB 2: MIS RESERVAS Y COMPROBANTE ====================
+    function renderMyBookings() {
+      const rutC = state.currentUser.rutClean;
+      const all = [
+        ...state.spaceBookings.filter(b => b.rutClean === rutC).map(b => ({ ...b, tipo: 'espacio' })),
+        ...state.serviceBookings.filter(b => b.rutClean === rutC).map(b => ({ ...b, tipo: 'servicio', espacioNombre: b.serviceNombre })),
+        ...state.ranchoBookings.filter(b => b.rutClean === rutC).map(b => ({ ...b, tipo: 'rancho', espacioNombre: 'Rancho - Almuerzo' }))
+      ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      document.getElementById('my-bookings-count').textContent = all.length;
+      const container = document.getElementById('my-bookings-list');
+
+      if (all.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-slate-200/80">
+            <i data-lucide="calendar-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+            <p class="text-sm font-bold text-slate-700">Sin reservas activas</p>
+            <p class="text-xs text-slate-400 mt-1">Tus solicitudes y confirmaciones de almuerzo aparecerán aquí.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      window._myBookingsCache = all;
+      container.innerHTML = all.map((item, idx) => `
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 text-sm truncate">${item.espacioNombre}</div>
+              <div class="text-xs text-slate-500 capitalize mt-0.5">${formatSpanishDate(item.fecha)}${item.hora ? ` • ${item.hora} hrs` : ''}</div>
+            </div>
+            ${getStatusBadgeHtml(item.estado)}
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button onclick="openTicketByIndex(${idx})" class="flex-1 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Comprobante</button>
+            <button onclick="requestCancelBooking('${item.id}', '${item.tipo}')" class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">Cancelar</button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    window.openTicketByIndex = function(idx) {
+      const item = window._myBookingsCache[idx];
+      if (item) openTicketModal(item);
+    };
+
+    function openTicketModal(item) {
+      document.getElementById('ticket-id').textContent = `#${String(item.id || '000').slice(-6).toUpperCase()}`;
+      document.getElementById('ticket-status').innerHTML = getStatusBadgeHtml(item.estado);
+      document.getElementById('ticket-space').textContent = item.espacioNombre || item.serviceNombre;
+      document.getElementById('ticket-date').textContent = `${formatSpanishDate(item.fecha)}${item.hora ? ` • ${item.hora} hrs` : ''}`;
+      document.getElementById('ticket-user').textContent = `${item.grado || ''} ${item.nombre || ''}`.trim();
+      document.getElementById('ticket-rut').textContent = `${item.rut} • ${item.celular || ''}`;
+      document.getElementById('ticket-unit').textContent = item.unidad || '-';
+
+      const extraRow = document.getElementById('ticket-extra-row');
+      let extra = '';
+      if (item.tipo === 'espacio') extra = `Invitados: ${item.asistentes} • Motivo: ${item.motivo} • Adjunto: ${item.archivoNombre || 'Sí'}`;
+      else if (item.tipo === 'rancho') extra = 'Almuerzo confirmado (Comida única)';
+      else if (item.nota) extra = item.nota;
+
+      if (extra) {
+        extraRow.classList.remove('hidden');
+        document.getElementById('ticket-extra').textContent = extra;
+      } else {
+        extraRow.classList.add('hidden');
+      }
+
+      document.getElementById('ticket-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    window.requestCancelBooking = function(id, tipo) {
+      openConfirmModal(
+        'Cancelar registro',
+        '¿Confirmas que deseas eliminar esta reserva o confirmación?',
+        async () => {
+          try {
+            if (tipo === 'espacio') {
+              if (useLocalFallback) state.spaceBookings = state.spaceBookings.filter(b => b.id !== id);
+              else await deleteDoc(doc(getPublicCollection('solicitudes_espacios'), id));
+            } else if (tipo === 'servicio') {
+              if (useLocalFallback) state.serviceBookings = state.serviceBookings.filter(b => b.id !== id);
+              else await deleteDoc(doc(getPublicCollection('reservas_servicios'), id));
+            } else if (tipo === 'rancho') {
+              if (useLocalFallback) state.ranchoBookings = state.ranchoBookings.filter(b => b.id !== id);
+              else await deleteDoc(doc(getPublicCollection('rancho_almuerzos'), id));
+            }
+            refreshActiveView();
+            showToast('Registro eliminado correctamente.', 'success');
+          } catch (err) {
+            console.error(err);
+            showToast('No se pudo eliminar el registro.', 'error');
+          }
+        }
+      );
+    };
+
+    // ==================== TAB 3: PANEL ADMINISTRADOR ====================
+    window.switchAdminSubtab = function(subtab) {
+      state.adminSubtab = subtab;
+      ['rancho', 'spaces', 'services', 'nomina'].forEach(t => {
+        document.getElementById(`admin-subtab-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`admin-subtab-btn-${t}`);
+        btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+        btn.classList.add('text-slate-600');
+      });
+
+      document.getElementById(`admin-subtab-${subtab}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`admin-subtab-btn-${subtab}`);
+      activeBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+      activeBtn.classList.remove('text-slate-600');
+
+      renderAdminViews();
+    };
+
+    function renderAdminViews() {
+      if (state.adminSubtab === 'rancho') renderAdminRancho();
+      if (state.adminSubtab === 'spaces') renderAdminSpaces();
+      if (state.adminSubtab === 'services') renderAdminServices();
+      if (state.adminSubtab === 'nomina') renderAdminNomina();
+    }
+
+    // --- ADMIN RANCHO (GRÁFICA + PORCIONES + CSV) ---
+    window.renderAdminRancho = function() {
+      const dateStr = document.getElementById('admin-rancho-date').value || addDaysStr(0);
+      const dayList = state.ranchoBookings.filter(r => r.fecha === dateStr);
+
+      document.getElementById('admin-rancho-total').textContent = dayList.length;
+
+      const unitCounts = {};
+      dayList.forEach(r => {
+        unitCounts[r.unidad] = (unitCounts[r.unidad] || 0) + 1;
+      });
+
+      const unitsKeys = Object.keys(unitCounts).sort((a, b) => unitCounts[b] - unitCounts[a]);
+      document.getElementById('admin-rancho-units-count').textContent = unitsKeys.length;
+
+      const filterEl = document.getElementById('admin-rancho-unit-filter');
+      const prevVal = filterEl.value;
+      filterEl.innerHTML = '<option value="todas">Todas las unidades</option>' +
+        unitsKeys.map(u => `<option value="${u}">${u} (${unitCounts[u]})</option>`).join('');
+      if (unitsKeys.includes(prevVal)) filterEl.value = prevVal;
+
+      const ctx = document.getElementById('rancho-unit-chart').getContext('2d');
+      if (ranchoChartInstance) ranchoChartInstance.destroy();
+
+      ranchoChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: unitsKeys.length ? unitsKeys : ['Sin registros'],
+          datasets: [{
+            label: 'Porciones',
+            data: unitsKeys.length ? unitsKeys.map(u => unitCounts[u]) : [0],
+            backgroundColor: '#10b981',
+            borderRadius: 8,
+            maxBarThickness: 36
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { stepSize: 1, precision: 0, font: { size: 11 } },
+              grid: { color: '#f1f5f9' }
+            },
+            x: {
+              ticks: { font: { size: 10 } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+
+      renderAdminRanchoList();
+    };
+
+    window.renderAdminRanchoList = function() {
+      const dateStr = document.getElementById('admin-rancho-date').value || addDaysStr(0);
+      const unitFilter = document.getElementById('admin-rancho-unit-filter').value;
+      let list = state.ranchoBookings.filter(r => r.fecha === dateStr);
+      if (unitFilter !== 'todas') {
+        list = list.filter(r => r.unidad === unitFilter);
+      }
+
+      const container = document.getElementById('admin-rancho-list');
+      if (list.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">No hay comensales registrados para esta selección.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(r => `
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900 text-xs truncate">${r.grado} ${r.nombre}</div>
+            <div class="text-[11px] text-slate-500 font-mono">${r.rut} • ${r.celular}</div>
+            <div class="text-[11px] text-emerald-700 font-semibold mt-0.5">${r.unidad}</div>
+          </div>
+          <button onclick="requestCancelBooking('${r.id}', 'rancho')" class="p-2 rounded-xl bg-rose-50 text-rose-600 shrink-0" title="Eliminar">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    };
+
+    window.exportRanchoCSV = function() {
+      const dateStr = document.getElementById('admin-rancho-date').value || addDaysStr(0);
+      const list = state.ranchoBookings.filter(r => r.fecha === dateStr);
+      if (list.length === 0) return showToast('No hay registros para exportar en esta fecha.', 'error');
+
+      const header = ['Fecha', 'Grado', 'Nombre', 'RUT', 'Celular', 'Unidad'];
+      const rows = list.map(r => [r.fecha, r.grado, r.nombre, r.rut, r.celular, r.unidad].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+      const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rancho_almuerzos_${dateStr}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Archivo CSV descargado.', 'success');
+    };
+
+    // --- ADMIN SOLICITUDES ESPACIOS ---
+    window.setAdminSpaceFilter = function(filter) {
+      state.adminSpaceFilter = filter;
+      document.querySelectorAll('.admin-space-filter-btn').forEach(btn => {
+        if (btn.dataset.filter === filter) {
+          btn.className = 'admin-space-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white whitespace-nowrap';
+        } else {
+          btn.className = 'admin-space-filter-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 whitespace-nowrap';
+        }
+      });
+      renderAdminSpaces();
+    };
+
+    function renderAdminSpaces() {
+      let list = [...state.spaceBookings].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (state.adminSpaceFilter !== 'todas') {
+        list = list.filter(b => b.estado === state.adminSpaceFilter);
+      }
+
+      const container = document.getElementById('admin-spaces-list');
+      if (list.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">Sin solicitudes en esta categoría.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(b => `
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-900 text-sm">${b.espacioNombre}</div>
+              <div class="text-xs text-slate-500 capitalize">${formatSpanishDate(b.fecha)}</div>
+            </div>
+            ${getStatusBadgeHtml(b.estado)}
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 text-xs text-slate-700 space-y-1">
+            <div><strong>Solicitante:</strong> ${b.grado} ${b.nombre} (${b.unidad})</div>
+            <div class="font-mono text-[11px] text-slate-500">${b.rut} • ${b.celular}</div>
+            <div><strong>Invitados:</strong> ${b.asistentes} • <strong>Motivo:</strong> ${b.motivo}</div>
+          </div>
+          ${b.archivoData ? `
+            <a href="${b.archivoData}" download="${b.archivoNombre || 'lista_invitados'}" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:underline">
+              <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+              <span>Descargar: ${b.archivoNombre || 'Lista de Invitados'}</span>
+            </a>
+          ` : ''}
+          <div class="flex gap-2 pt-1">
+            ${b.estado !== 'aprobado' ? `<button onclick="updateSpaceStatus('${b.id}', 'aprobado')" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Aprobar</button>` : ''}
+            ${b.estado !== 'rechazado' ? `<button onclick="updateSpaceStatus('${b.id}', 'rechazado')" class="flex-1 py-2 rounded-xl bg-amber-100 text-amber-800 text-xs font-bold">Rechazar</button>` : ''}
+            <button onclick="requestCancelBooking('${b.id}', 'espacio')" class="p-2 rounded-xl bg-rose-50 text-rose-600" title="Eliminar">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    window.updateSpaceStatus = async function(id, newStatus) {
+      try {
+        if (useLocalFallback) {
+          const item = state.spaceBookings.find(b => b.id === id);
+          if (item) item.estado = newStatus;
+        } else {
+          await updateDoc(doc(getPublicCollection('solicitudes_espacios'), id), { estado: newStatus });
+        }
+        renderAdminSpaces();
+        showToast(`Solicitud marcada como ${newStatus}.`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al actualizar estado.', 'error');
+      }
+    };
+
+    // --- ADMIN DEPORTES Y SERVICIOS ---
+    window.renderAdminServices = function() {
+      const filter = document.getElementById('admin-service-filter').value;
+      let list = [...state.serviceBookings].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (filter !== 'todos') {
+        list = list.filter(b => b.serviceId === filter);
+      }
+
+      const container = document.getElementById('admin-services-list');
+      if (list.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">No hay reservas registradas.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(b => `
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900 text-xs">${b.serviceNombre} • ${b.hora} hrs</div>
+            <div class="text-[11px] text-slate-500 capitalize">${formatSpanishDate(b.fecha)}</div>
+            <div class="text-xs text-slate-700 font-semibold mt-1 truncate">${b.grado} ${b.nombre} (${b.unidad})</div>
+            <div class="text-[11px] text-slate-500 font-mono">${b.rut} • ${b.celular}</div>
+            ${b.nota ? `<div class="text-[11px] text-emerald-700 mt-0.5">${b.nota}</div>` : ''}
+          </div>
+          <button onclick="requestCancelBooking('${b.id}', 'servicio')" class="p-2 rounded-xl bg-rose-50 text-rose-600 shrink-0" title="Eliminar">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    };
+
+    // --- ADMIN NÓMINA RUT ---
+    window.renderAdminNomina = function() {
+      const q = (document.getElementById('nomina-search').value || '').toLowerCase().trim();
+      const list = state.nomina.filter(u =>
+        (u.nombre || '').toLowerCase().includes(q) ||
+        (u.rut || '').toLowerCase().includes(q) ||
+        (u.unidad || '').toLowerCase().includes(q)
+      );
+
+      const container = document.getElementById('admin-nomina-list');
+      if (list.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">Sin coincidencias en la nómina.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(u => `
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-slate-900 text-xs truncate">${u.grado || ''} ${u.nombre}</span>
+              ${u.rol === 'admin' ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[9px] font-bold uppercase">Admin</span>' : ''}
+            </div>
+            <div class="text-[11px] text-slate-500 font-mono">${u.rut} • ${u.celular || '-'}</div>
+            <div class="text-[11px] text-slate-600 font-medium">${u.unidad || '-'}</div>
+          </div>
+          ${u.rutClean !== state.currentUser.rutClean ? `
+            <button onclick="deleteNominaUser('${u.id}')" class="p-2 rounded-xl bg-rose-50 text-rose-600 shrink-0" title="Quitar">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          ` : ''}
+        </div>
+      `).join('');
+      lucide.createIcons();
+    };
+
+    window.openAddNominaModal = function() {
+      document.getElementById('nomina-form').reset();
+      document.getElementById('nomina-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    document.getElementById('nomina-rut').addEventListener('input', (e) => {
+      e.target.value = formatRut(e.target.value);
+    });
+
+    document.getElementById('nomina-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rawRut = document.getElementById('nomina-rut').value.trim();
+      if (!validateRut(rawRut)) return showToast('El RUT ingresado no es válido.', 'error');
+
+      const rutC = cleanRut(rawRut);
+      const role = document.getElementById('nomina-role').value;
+      const payload = {
+        rut: formatRut(rawRut),
+        rutClean: rutC,
+        grado: document.getElementById('nomina-grado').value,
+        nombre: document.getElementById('nomina-name').value.trim(),
+        celular: document.getElementById('nomina-celular').value.trim(),
+        unidad: document.getElementById('nomina-unit').value,
+        rol: role,
+        pin: role === 'admin' ? '1234' : '',
+        activo: true
+      };
+
+      try {
+        if (useLocalFallback) {
+          state.nomina = state.nomina.filter(u => u.rutClean !== rutC);
+          state.nomina.push({ id: rutC, ...payload });
+        } else {
+          await setDoc(doc(getPublicCollection('nomina_habilitada'), rutC), payload);
+        }
+        closeModal('nomina-modal');
+        renderAdminNomina();
+        showToast('Personal guardado en nómina.', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al guardar en nómina.', 'error');
+      }
+    });
+
+    window.deleteNominaUser = function(id) {
+      openConfirmModal('Eliminar de nómina', 'Esta persona ya no podrá ingresar al portal con su RUT.', async () => {
+        try {
+          if (useLocalFallback) state.nomina = state.nomina.filter(u => u.id !== id);
+          else await deleteDoc(doc(getPublicCollection('nomina_habilitada'), id));
+          renderAdminNomina();
+          showToast('Registro eliminado de la nómina.', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Error al eliminar de nómina.', 'error');
+        }
+      });
+    };
+
+    // ==================== MODALES Y TOAST ====================
+    window.closeModal = function(id) {
+      document.getElementById(id).classList.add('hidden');
+    };
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      state.pendingConfirmAction = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', async () => {
+      const fn = state.pendingConfirmAction;
+      closeModal('confirm-modal');
+      if (fn) await fn();
+    });
+
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      msgEl.textContent = msg;
+      toast.className = 'fixed top-4 left-1/2 -translate-x-1/2 z-[60] max-w-[90%] w-max px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold text-white flex items-center gap-2 transition-all ' +
+        (type === 'error' ? 'bg-rose-600' : type === 'success' ? 'bg-emerald-600' : 'bg-slate-900');
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    // ==================== ARRANQUE ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      initApp();
+    });
+  </script>
+</body>
+</html>
