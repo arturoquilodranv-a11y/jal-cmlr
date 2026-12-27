@@ -51,7 +51,7 @@
     <!-- ==================== PANTALLA DE CARGA ==================== -->
     <div id="loading-screen" class="fixed inset-0 z-50 bg-slate-950 text-white flex flex-col items-center justify-center gap-4">
       <div class="w-12 h-12 rounded-2xl border-4 border-amber-400/30 border-t-amber-400 animate-spin"></div>
-      <p class="text-xs font-semibold tracking-widest uppercase text-amber-300/90">Cargando Portal JAL CMLR...</p>
+      <p id="loading-label" class="text-xs font-semibold tracking-widest uppercase text-amber-300/90">Cargando Portal JAL CMLR...</p>
     </div>
 
     <!-- ==================== PANTALLA DE INICIO / LOGIN ==================== -->
@@ -96,7 +96,7 @@
 
       <!-- Tarjeta Formulario Login -->
       <div class="bg-white text-slate-900 rounded-t-[2rem] p-6 pb-8 shadow-2xl relative z-10 space-y-5">
-        <!-- Formulario Funcionarios (RUT) -->
+        <!-- Formulario Funcionarios (RUT + Verificación por Correo) -->
         <form id="login-form" class="space-y-4">
           <div>
             <label for="login-rut" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">RUT del Funcionario</label>
@@ -116,6 +116,7 @@
 
           <button
             type="submit"
+            id="login-submit-btn"
             class="w-full py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-slate-900/20 flex items-center justify-center gap-2 transition"
           >
             <span>Ingresar al Portal</span>
@@ -123,14 +124,30 @@
           </button>
         </form>
 
-        <!-- Formulario Administrador (Firebase Email + Contraseña) -->
+        <!-- Aviso: Enlace de Verificación Enviado al Correo (Funcionario) -->
+        <div id="email-link-sent-box" class="hidden space-y-3.5 animate-fade-in">
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-2 text-center">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mx-auto">
+              <i data-lucide="mail-check" class="w-5 h-5"></i>
+            </div>
+            <h4 class="font-extrabold text-emerald-900 text-sm">Verificación enviada a tu correo</h4>
+            <p class="text-xs text-emerald-800 leading-relaxed">
+              Enviamos un enlace seguro de un solo uso a <strong id="masked-user-email" class="font-mono"></strong>. Ábrelo desde tu bandeja de entrada (revisa Spam) para ingresar.
+            </p>
+          </div>
+          <button type="button" onclick="resetLoginBoxes()" class="w-full py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">
+            Volver al ingreso por RUT
+          </button>
+        </div>
+
+        <!-- Formulario Administración y Encargados (Correo + Contraseña) -->
         <form id="admin-login-form" class="hidden space-y-3.5 animate-fade-in">
           <div class="flex items-center gap-2 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
             <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
-            <span>Acceso exclusivo Administración JAL CMLR</span>
+            <span>Acceso Administración y Encargados</span>
           </div>
           <div>
-            <label for="admin-email" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Correo Administrador</label>
+            <label for="admin-email" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Correo Institucional</label>
             <input
               type="email"
               id="admin-email"
@@ -156,15 +173,39 @@
             class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition"
           >
             <i data-lucide="lock" class="w-4 h-4"></i>
-            <span>Ingresar como Administrador</span>
+            <span>Ingresar al Panel</span>
           </button>
         </form>
 
-        <!-- Cambio discreto entre Funcionario y Administrador -->
-        <div class="pt-3 border-t border-slate-100 text-center">
+        <!-- Aviso: Doble Verificación de Correo Pendiente (Admin / Encargado) -->
+        <div id="admin-verify-box" class="hidden space-y-3 animate-fade-in">
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-2 text-center">
+            <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center mx-auto">
+              <i data-lucide="shield-alert" class="w-5 h-5"></i>
+            </div>
+            <h4 class="font-extrabold text-amber-950 text-sm">Verifica tu correo electrónico</h4>
+            <p class="text-xs text-amber-900 leading-relaxed">
+              Por seguridad, enviamos un enlace de confirmación a <strong id="admin-verify-email" class="font-mono"></strong>. Haz clic en ese enlace (revisa Spam) y luego presiona el botón de abajo.
+            </p>
+          </div>
+          <button type="button" onclick="checkAdminEmailVerified()" class="w-full py-3.5 rounded-xl bg-emerald-600 text-white font-bold text-xs">
+            Ya verifiqué mi correo — Ingresar
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="resendAdminVerification()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">
+              Reenviar correo
+            </button>
+            <button type="button" onclick="resetLoginBoxes()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">
+              Cancelar
+            </button>
+          </div>
+        </div>
+
+        <!-- Cambio discreto entre Funcionario y Administración/Encargados -->
+        <div id="login-mode-footer" class="pt-3 border-t border-slate-100 text-center">
           <button type="button" id="toggle-admin-login-btn" onclick="toggleAdminLoginMode()" class="text-xs font-semibold text-slate-400 hover:text-slate-700 transition inline-flex items-center gap-1.5">
             <i data-lucide="shield" class="w-3.5 h-3.5"></i>
-            <span id="toggle-admin-login-text">Acceso Administrador</span>
+            <span id="toggle-admin-login-text">Acceso Administración / Encargados</span>
           </button>
         </div>
       </div>
@@ -450,23 +491,24 @@
         <div id="my-bookings-list" class="space-y-2.5"></div>
       </section>
 
-      <!-- ==================== VISTA: PANEL ADMINISTRADOR ==================== -->
+      <!-- ==================== VISTA: PANEL ADMINISTRADOR / ENCARGADOS ==================== -->
       <section id="view-admin" class="hidden p-4 space-y-4 animate-fade-in">
         <div class="flex items-center justify-between px-1">
-          <h3 class="font-extrabold text-slate-900 text-base">Panel Administración</h3>
-          <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">Admin</span>
+          <h3 id="admin-panel-title" class="font-extrabold text-slate-900 text-base">Panel Administración</h3>
+          <span id="admin-role-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">Super Admin</span>
         </div>
 
-        <!-- Sub-navegación Admin -->
-        <div class="grid grid-cols-4 gap-1.5 bg-slate-200/70 p-1 rounded-2xl">
-          <button onclick="switchAdminSubtab('rancho')" id="admin-tab-rancho" class="py-2 rounded-xl text-xs font-bold transition">Rancho</button>
-          <button onclick="switchAdminSubtab('espacios')" id="admin-tab-espacios" class="py-2 rounded-xl text-xs font-bold transition">Espacios</button>
-          <button onclick="switchAdminSubtab('servicios')" id="admin-tab-servicios" class="py-2 rounded-xl text-xs font-bold transition">Servicios</button>
-          <button onclick="switchAdminSubtab('nomina')" id="admin-tab-nomina" class="py-2 rounded-xl text-xs font-bold transition">Nómina</button>
+        <!-- Sub-navegación dinámica según permisos -->
+        <div id="admin-subtabs-bar" class="flex gap-1 bg-slate-200/70 p-1 rounded-2xl overflow-x-auto no-scrollbar">
+          <button onclick="switchAdminSubtab('rancho')" id="admin-tab-rancho" class="flex-1 min-w-[68px] py-2 px-2 rounded-xl text-xs font-bold transition">Rancho</button>
+          <button onclick="switchAdminSubtab('espacios')" id="admin-tab-espacios" class="flex-1 min-w-[68px] py-2 px-2 rounded-xl text-xs font-bold transition">Espacios</button>
+          <button onclick="switchAdminSubtab('servicios')" id="admin-tab-servicios" class="flex-1 min-w-[68px] py-2 px-2 rounded-xl text-xs font-bold transition">Servicios</button>
+          <button onclick="switchAdminSubtab('nomina')" id="admin-tab-nomina" class="flex-1 min-w-[68px] py-2 px-2 rounded-xl text-xs font-bold transition">Nómina</button>
+          <button onclick="switchAdminSubtab('encargados')" id="admin-tab-encargados" class="flex-1 min-w-[82px] py-2 px-2 rounded-xl text-xs font-bold transition">Encargados</button>
         </div>
 
         <!-- Sub-vista Admin: Rancho -->
-        <div id="admin-panel-rancho" class="space-y-3">
+        <div id="admin-panel-rancho" class="hidden space-y-3">
           <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <input type="date" id="admin-rancho-date" onchange="renderAdminRancho()" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
@@ -501,7 +543,7 @@
           <div id="admin-services-list" class="space-y-2"></div>
         </div>
 
-        <!-- Sub-vista Admin: Nómina -->
+        <!-- Sub-vista Admin: Nómina (Solo Super Admin) -->
         <div id="admin-panel-nomina" class="hidden space-y-3">
           <div class="flex items-center gap-2">
             <input type="text" id="admin-nomina-search" oninput="renderAdminNomina()" placeholder="Buscar RUT, nombre o unidad..." class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs" />
@@ -509,6 +551,18 @@
             <button onclick="openBulkNominaModal()" class="px-3 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs shrink-0">Masivo</button>
           </div>
           <div id="admin-nomina-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Sub-vista Admin: Encargados de Comisión (Solo Super Admin) -->
+        <div id="admin-panel-encargados" class="hidden space-y-3">
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-900">
+            <strong>Encargados de Comisión:</strong> Cada encargado accede con su correo y contraseña y solo puede gestionar las comisiones que le asignes aquí.
+          </div>
+          <button onclick="openAddEncargadoModal()" class="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-2">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Crear / Asignar Encargado</span>
+          </button>
+          <div id="admin-encargados-list" class="space-y-2"></div>
         </div>
       </section>
 
@@ -524,7 +578,7 @@
         </button>
         <button onclick="switchTab('admin')" id="nav-btn-admin" class="hidden flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-slate-400 font-semibold text-[11px]">
           <i data-lucide="shield-check" class="w-5 h-5"></i>
-          <span>Admin</span>
+          <span id="nav-admin-label">Admin</span>
         </button>
       </nav>
     </div>
@@ -619,6 +673,10 @@
             <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre Completo *</label>
             <input type="text" id="nomina-name" required placeholder="Nombre y Apellidos" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
           </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Correo Electrónico (activa doble verificación)</label>
+            <input type="email" id="nomina-email" placeholder="funcionario@correo.cl" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Celular *</label>
@@ -629,7 +687,6 @@
               <select id="nomina-unit" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"></select>
             </div>
           </div>
-          <input type="hidden" id="nomina-role" value="usuario" />
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <label class="text-xs font-bold text-slate-600">Comisiones habilitadas</label>
@@ -642,6 +699,38 @@
       </div>
     </div>
 
+    <!-- Modal Agregar / Editar Encargado de Comisión -->
+    <div id="encargado-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto animate-fade-in">
+        <div class="flex items-center justify-between">
+          <h4 id="encargado-modal-title" class="font-extrabold text-slate-900 text-sm">Nuevo Encargado</h4>
+          <button onclick="closeModal('encargado-modal')" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="encargado-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre y Grado *</label>
+            <input type="text" id="enc-nombre" required placeholder="Ej: SG1 Carlos Muñoz" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Correo del Encargado *</label>
+            <input type="email" id="enc-email" required placeholder="encargado@gmail.com" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div id="enc-password-wrapper">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Contraseña Inicial (mín. 6 caracteres)</label>
+            <input type="password" id="enc-password" minlength="6" placeholder="Déjalo vacío si ya tiene cuenta" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <p class="text-[10px] text-slate-400 mt-1">Se le enviará un correo automático para verificar su cuenta.</p>
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-bold text-slate-600">Comisiones que puede administrar *</label>
+            <div id="enc-comisiones-checks" class="grid grid-cols-2 gap-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200"></div>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs">
+            Guardar Encargado
+          </button>
+        </form>
+      </div>
+    </div>
+
     <!-- Modal Carga Masiva Nómina -->
     <div id="bulk-nomina-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3 animate-fade-in">
@@ -649,8 +738,8 @@
           <h4 class="font-extrabold text-slate-900 text-sm">Carga Masiva de Personal</h4>
           <button onclick="closeModal('bulk-nomina-modal')" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <p class="text-[11px] text-slate-500">Pega una persona por línea con formato: <span class="font-mono font-bold">RUT;Grado;Nombre;Celular;Unidad</span></p>
-        <textarea id="bulk-nomina-text" rows="6" placeholder="12.345.678-9;CAP;Juan Pérez;+56912345678;JAL CMLR" class="w-full p-3 rounded-xl border border-slate-200 text-xs font-mono"></textarea>
+        <p class="text-[11px] text-slate-500">Formato por línea: <span class="font-mono font-bold">RUT;Grado;Nombre;Celular;Unidad;Correo</span></p>
+        <textarea id="bulk-nomina-text" rows="6" placeholder="12.345.678-9;CAP;Juan Pérez;+56912345678;JAL CMLR;juan@gmail.com" class="w-full p-3 rounded-xl border border-slate-200 text-xs font-mono"></textarea>
         <button onclick="processBulkNomina()" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-bold text-xs">Importar Listado</button>
       </div>
     </div>
@@ -661,9 +750,17 @@
 
   <!-- ==================== LÓGICA DE LA APLICACIÓN + FIREBASE ==================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
-      getAuth, signInAnonymously, signInWithEmailAndPassword, signOut
+      getAuth,
+      signInAnonymously,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      sendEmailVerification,
+      sendSignInLinkToEmail,
+      isSignInWithEmailLink,
+      signInWithEmailLink,
+      signOut
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
@@ -678,6 +775,9 @@
       messagingSenderId: "941033225990",
       appId: "1:941033225990:web:b193aa8e01b8d131d6a887"
     };
+
+    // Correo único del Super Administrador (debe coincidir con las Reglas de Firestore)
+    const SUPER_ADMIN_EMAIL = 'arturoquilodranv@gmail.com';
 
     // ==================== CATÁLOGOS INSTITUCIONALES ====================
     const GRADOS = ['GRL', 'CRL', 'TCL', 'MAY', 'CAP', 'TTE', 'STE', 'SOM', 'SOF', 'SG1', 'SG2', 'CB1', 'CB2', 'CBO', 'SLC', 'ECP', 'PAC'];
@@ -706,9 +806,11 @@
       { id: 'tenis', label: 'Cancha de Tenis' },
       { id: 'peluqueria', label: 'Peluquería' },
       { id: 'sastreria', label: 'Sastrería' },
-      { id: 'rancho', label: 'Rancho' }
+      { id: 'rancho', label: 'Rancho (y Menú)' }
     ];
     const ALL_COMISION_IDS = COMISIONES_META.map(c => c.id);
+    const SPACE_IDS = ['quincho_1', 'quincho_2', 'quincho_3', 'club_martes'];
+    const SERVICE_IDS = ['futbol', 'tenis', 'peluqueria', 'sastreria'];
 
     const WEEKDAY_NAMES = {
       1: 'Lunes',
@@ -741,6 +843,7 @@
       selectedServiceDate: null,
       selectedServiceSlot: null,
       nomina: [],
+      encargados: [],
       spaceBookings: [],
       serviceBookings: [],
       ranchoBookings: [],
@@ -770,7 +873,7 @@
       el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-center animate-fade-in pointer-events-auto`;
       el.textContent = message;
       container.appendChild(el);
-      setTimeout(() => el.remove(), 3500);
+      setTimeout(() => el.remove(), 3800);
     }
 
     function escapeHtml(str) {
@@ -782,9 +885,36 @@
         .replace(/'/g, '&#39;');
     }
 
+    function maskEmail(email) {
+      const [user, domain] = String(email || '').split('@');
+      if (!domain) return email;
+      const visible = user.slice(0, Math.min(2, user.length));
+      return `${visible}***@${domain}`;
+    }
+
     function sanitizeCsvCell(val) {
       const s = String(val ?? '').replace(/"/g, '""');
       return /^[=+\-@]/.test(s) ? `"'${s}"` : `"${s}"`;
+    }
+
+    function isSuperAdmin() {
+      return state.currentUser?.rol === 'superadmin';
+    }
+
+    function isEncargado() {
+      return state.currentUser?.rol === 'encargado';
+    }
+
+    function canManageComision(cid) {
+      if (isSuperAdmin()) return true;
+      if (isEncargado()) return (state.currentUser?.managedComisiones || []).includes(cid);
+      return false;
+    }
+
+    function getManagedComisiones() {
+      if (isSuperAdmin()) return [...ALL_COMISION_IDS];
+      if (isEncargado()) return state.currentUser?.managedComisiones || [];
+      return [];
     }
 
     function resetInactivityTimer() {
@@ -865,12 +995,13 @@
       return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-extrabold uppercase">Pendiente</span>';
     }
 
-    // ==================== FALLBACK LOCAL (SOLO SI NO HAY FIREBASE) ====================
+    // ==================== FALLBACK LOCAL ====================
     function loadLocalOrSeed() {
       try {
         const saved = JSON.parse(localStorage.getItem('jal_cmlr_local_v2') || 'null');
         if (saved) {
           state.nomina = saved.nomina || [];
+          state.encargados = saved.encargados || [];
           state.spaceBookings = saved.spaceBookings || [];
           state.serviceBookings = saved.serviceBookings || [];
           state.ranchoBookings = saved.ranchoBookings || [];
@@ -884,6 +1015,7 @@
       try {
         localStorage.setItem('jal_cmlr_local_v2', JSON.stringify({
           nomina: state.nomina,
+          encargados: state.encargados,
           spaceBookings: state.spaceBookings,
           serviceBookings: state.serviceBookings,
           ranchoBookings: state.ranchoBookings,
@@ -892,7 +1024,7 @@
       } catch (_) {}
     }
 
-    // ==================== INICIALIZACIÓN FIREBASE ====================
+    // ==================== INICIALIZACIÓN FIREBASE + EMAIL LINK ====================
     async function initApp() {
       state.ranchoMenus = getDefaultRanchoMenus();
       populateSelects();
@@ -901,22 +1033,53 @@
       buildApplicantFields('rn-applicant-fields', 'rn');
 
       try {
-        if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('TU_')) {
-          throw new Error('Firebase Config pendiente');
-        }
         const app = initializeApp(firebaseConfig);
         auth = getAuth(app);
         db = getFirestore(app);
-        await signInAnonymously(auth);
+
+        // Revisar si el usuario llegó desde un enlace de verificación por correo
+        if (isSignInWithEmailLink(auth, window.location.href)) {
+          document.getElementById('loading-label').textContent = 'Verificando enlace seguro...';
+          let email = localStorage.getItem('jal_pending_email');
+          let rutClean = localStorage.getItem('jal_pending_rut');
+
+          if (!email) {
+            email = window.prompt('Confirma tu correo electrónico para completar el acceso:') || '';
+          }
+          if (!rutClean) {
+            const rawR = window.prompt('Confirma tu RUT para ingresar:') || '';
+            rutClean = cleanRut(rawR);
+          }
+
+          if (email && rutClean) {
+            await signInWithEmailLink(auth, email.trim(), window.location.href);
+            window.history.replaceState({}, document.title, window.location.pathname);
+            localStorage.removeItem('jal_pending_email');
+            localStorage.removeItem('jal_pending_rut');
+
+            const snap = await getDoc(doc(db, 'nomina_habilitada', rutClean));
+            if (snap.exists() && snap.data().activo !== false && (snap.data().email || '').toLowerCase() === email.trim().toLowerCase()) {
+              document.getElementById('loading-screen').classList.add('hidden');
+              enterPortal({ id: snap.id, ...snap.data(), rol: 'usuario' });
+              return;
+            } else {
+              showToast('El correo verificado no coincide con el RUT en nómina.', 'error');
+            }
+          }
+        }
+
+        if (!auth.currentUser) {
+          await signInAnonymously(auth);
+        }
 
         document.getElementById('connection-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
         document.getElementById('connection-label').textContent = 'Firebase seguro en vivo';
       } catch (err) {
-        console.warn('Modo local activo (configura firebaseConfig para modo en vivo):', err.message);
+        console.warn('Error inicializando Firebase:', err.message);
         useLocalFallback = true;
         loadLocalOrSeed();
         document.getElementById('connection-dot').className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-        document.getElementById('connection-label').textContent = 'Modo local (sin conexión)';
+        document.getElementById('connection-label').textContent = 'Modo local';
       }
 
       document.getElementById('loading-screen').classList.add('hidden');
@@ -931,22 +1094,28 @@
       activeUnsubscribers = [];
     }
 
-    function attachRealtimeListeners(isAdmin) {
+    function attachRealtimeListeners() {
       clearRealtimeListeners();
       if (useLocalFallback || !db) return;
 
-      if (isAdmin) {
+      if (isSuperAdmin()) {
         activeUnsubscribers.push(
           onSnapshot(collection(db, 'nomina_habilitada'), (snap) => {
             state.nomina = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             refreshActiveView();
           }, (err) => console.error('Error nomina:', err))
         );
-      } else if (state.currentUser?.rutClean) {
+        activeUnsubscribers.push(
+          onSnapshot(collection(db, 'encargados'), (snap) => {
+            state.encargados = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            refreshActiveView();
+          }, (err) => console.error('Error encargados:', err))
+        );
+      } else if (state.currentUser?.rol === 'usuario' && state.currentUser?.rutClean) {
         activeUnsubscribers.push(
           onSnapshot(doc(db, 'nomina_habilitada', state.currentUser.rutClean), (snap) => {
             if (snap.exists() && snap.data().activo !== false) {
-              state.currentUser = { id: snap.id, ...snap.data() };
+              state.currentUser = { id: snap.id, ...snap.data(), rol: 'usuario' };
               applyUserCommissionVisibility();
             } else {
               window.logout();
@@ -993,12 +1162,15 @@
       gradoSel.innerHTML = GRADOS.map(g => `<option value="${g}">${g}</option>`).join('');
       unitSel.innerHTML = UNIDADES.map(u => `<option value="${u}">${u}</option>`).join('');
 
-      document.getElementById('nomina-comisiones-checks').innerHTML = COMISIONES_META.map(c => `
+      const checksHtml = (inputName, checkedByDefault) => COMISIONES_META.map(c => `
         <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-          <input type="checkbox" name="nomina-comision" value="${c.id}" class="rounded border-slate-300 text-slate-900" checked />
+          <input type="checkbox" name="${inputName}" value="${c.id}" class="rounded border-slate-300 text-slate-900" ${checkedByDefault ? 'checked' : ''} />
           <span>${c.label}</span>
         </label>
       `).join('');
+
+      document.getElementById('nomina-comisiones-checks').innerHTML = checksHtml('nomina-comision', true);
+      document.getElementById('enc-comisiones-checks').innerHTML = checksHtml('enc-comision', false);
     }
 
     function buildApplicantFields(containerId, prefix) {
@@ -1051,7 +1223,7 @@
       };
     }
 
-    // ==================== LOGIN Y SESIÓN SEGURA ====================
+    // ==================== LOGIN, DOBLE VERIFICACIÓN Y ROLES ====================
     const loginRutInput = document.getElementById('login-rut');
     loginRutInput.addEventListener('input', (e) => {
       e.target.value = formatRut(e.target.value);
@@ -1062,13 +1234,26 @@
       e.target.value = formatRut(e.target.value);
     });
 
+    window.resetLoginBoxes = function() {
+      state.isAdminMode = false;
+      document.getElementById('login-form').classList.remove('hidden');
+      document.getElementById('email-link-sent-box').classList.add('hidden');
+      document.getElementById('admin-login-form').classList.add('hidden');
+      document.getElementById('admin-verify-box').classList.add('hidden');
+      document.getElementById('login-mode-footer').classList.remove('hidden');
+      document.getElementById('toggle-admin-login-text').textContent = 'Acceso Administración / Encargados';
+      lucide.createIcons();
+    };
+
     window.toggleAdminLoginMode = function() {
       state.isAdminMode = !state.isAdminMode;
+      document.getElementById('email-link-sent-box').classList.add('hidden');
+      document.getElementById('admin-verify-box').classList.add('hidden');
       document.getElementById('login-form').classList.toggle('hidden', state.isAdminMode);
       document.getElementById('admin-login-form').classList.toggle('hidden', !state.isAdminMode);
       document.getElementById('toggle-admin-login-text').textContent = state.isAdminMode
         ? 'Volver al ingreso por RUT'
-        : 'Acceso Administrador';
+        : 'Acceso Administración / Encargados';
       lucide.createIcons();
     };
 
@@ -1094,16 +1279,23 @@
       state.currentUser = user;
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('main-app').classList.remove('hidden');
-      document.getElementById('nav-btn-admin').classList.toggle('hidden', user.rol !== 'admin');
 
-      attachRealtimeListeners(user.rol === 'admin');
+      const hasAdminAccess = isSuperAdmin() || isEncargado();
+      document.getElementById('nav-btn-admin').classList.toggle('hidden', !hasAdminAccess);
+      document.getElementById('nav-admin-label').textContent = isSuperAdmin() ? 'Admin' : 'Gestión';
+
+      attachRealtimeListeners();
       updateUserHeaderCard();
       applyUserCommissionVisibility();
-      window.switchTab('home');
+      configureAdminSubtabsForRole();
+
+      // Si es Encargado, abrir directo su panel de Gestión; si no, Inicio
+      window.switchTab(isEncargado() ? 'admin' : 'home');
       resetInactivityTimer();
       showToast(`Bienvenido, ${user.grado ? user.grado + ' ' : ''}${user.nombre}`, 'success');
     }
 
+    // Login Funcionario por RUT (+ Enlace al correo si tiene email registrado)
     document.getElementById('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!checkRateLimit()) return;
@@ -1121,7 +1313,7 @@
           if (!auth.currentUser) await signInAnonymously(auth);
           const snap = await getDoc(doc(db, 'nomina_habilitada', rc));
           if (snap.exists() && snap.data().activo !== false) {
-            user = { id: snap.id, ...snap.data() };
+            user = { id: snap.id, ...snap.data(), rol: 'usuario' };
           }
         }
       } catch (err) {
@@ -1134,12 +1326,96 @@
         return showToast('RUT no habilitado en nómina. Consulta a administración.', 'error');
       }
 
-      if (user.rol === 'admin') {
-        return showToast('Ingresa desde "Acceso Administrador" con tu correo y contraseña.', 'info');
+      // Si tiene correo registrado en nómina y estamos en Firebase, exigir verificación por correo (2FA gratis)
+      if (!useLocalFallback && user.email && user.email.includes('@')) {
+        try {
+          const actionCodeSettings = {
+            url: window.location.origin + window.location.pathname,
+            handleCodeInApp: true
+          };
+          await sendSignInLinkToEmail(auth, user.email.trim(), actionCodeSettings);
+          localStorage.setItem('jal_pending_email', user.email.trim());
+          localStorage.setItem('jal_pending_rut', rc);
+
+          document.getElementById('masked-user-email').textContent = maskEmail(user.email.trim());
+          document.getElementById('login-form').classList.add('hidden');
+          document.getElementById('login-mode-footer').classList.add('hidden');
+          document.getElementById('email-link-sent-box').classList.remove('hidden');
+          lucide.createIcons();
+          return;
+        } catch (linkErr) {
+          console.error('Error enviando enlace al correo:', linkErr);
+          return showToast('No se pudo enviar el correo de verificación. Revisa que "Vínculo de correo" esté activo en Firebase.', 'error');
+        }
       }
 
       enterPortal(user);
     });
+
+    // Login Super Admin / Encargados por Correo + Contraseña + Verificación de Correo
+    async function finalizeStaffLogin(fbUser) {
+      const emailLower = (fbUser.email || '').toLowerCase();
+
+      // Exigir correo verificado (Doble Verificación gratuita de Firebase)
+      if (!fbUser.emailVerified) {
+        try {
+          await sendEmailVerification(fbUser);
+        } catch (_) {}
+        document.getElementById('admin-verify-email').textContent = emailLower;
+        document.getElementById('admin-login-form').classList.add('hidden');
+        document.getElementById('login-mode-footer').classList.add('hidden');
+        document.getElementById('admin-verify-box').classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      // 1. Verificar si es el Super Administrador único
+      if (emailLower === SUPER_ADMIN_EMAIL.toLowerCase()) {
+        enterPortal({
+          id: fbUser.uid,
+          rut: 'SUPER ADMIN',
+          rutClean: 'ADMIN',
+          grado: 'ADMIN',
+          nombre: 'Administrador JAL',
+          celular: '',
+          unidad: 'JAL CMLR',
+          rol: 'superadmin',
+          comisiones: [...ALL_COMISION_IDS],
+          managedComisiones: [...ALL_COMISION_IDS],
+          activo: true
+        });
+        return;
+      }
+
+      // 2. Verificar si es Encargado de Comisión en Firestore
+      try {
+        const encSnap = await getDoc(doc(db, 'encargados', emailLower));
+        if (encSnap.exists() && encSnap.data().activo !== false) {
+          const data = encSnap.data();
+          const managed = data.comisiones || [];
+          enterPortal({
+            id: fbUser.uid,
+            rut: 'ENCARGADO',
+            rutClean: emailLower,
+            grado: 'ENC',
+            nombre: data.nombre || emailLower.split('@')[0],
+            celular: '',
+            unidad: 'Comisión JAL CMLR',
+            rol: 'encargado',
+            comisiones: [...ALL_COMISION_IDS],
+            managedComisiones: managed,
+            activo: true
+          });
+          return;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+
+      await signOut(auth);
+      await signInAnonymously(auth);
+      showToast('Esta cuenta no tiene permisos de Administrador ni Encargado.', 'error');
+    }
 
     document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1149,35 +1425,44 @@
       const password = document.getElementById('admin-password').value;
 
       if (useLocalFallback) {
-        return showToast('El acceso de administrador requiere conexión con Firebase.', 'error');
+        return showToast('El acceso administrativo requiere conexión con Firebase.', 'error');
       }
 
       try {
         const cred = await signInWithEmailAndPassword(auth, email, password);
-        const adminUser = {
-          id: cred.user.uid,
-          rut: 'ADMIN',
-          rutClean: 'ADMIN',
-          grado: 'ADMIN',
-          nombre: cred.user.email.split('@')[0],
-          celular: '',
-          unidad: 'JAL CMLR',
-          rol: 'admin',
-          comisiones: [...ALL_COMISION_IDS],
-          activo: true
-        };
-        enterPortal(adminUser);
+        await finalizeStaffLogin(cred.user);
       } catch (err) {
         registerFailedAttempt();
-        showToast('Correo o contraseña de administrador incorrectos.', 'error');
+        showToast('Correo o contraseña incorrectos.', 'error');
       }
     });
+
+    window.checkAdminEmailVerified = async function() {
+      if (!auth?.currentUser) return;
+      await auth.currentUser.reload();
+      if (auth.currentUser.emailVerified) {
+        await finalizeStaffLogin(auth.currentUser);
+      } else {
+        showToast('Aún no aparece verificado. Haz clic en el enlace que llegó a tu correo.', 'info');
+      }
+    };
+
+    window.resendAdminVerification = async function() {
+      if (!auth?.currentUser) return;
+      try {
+        await sendEmailVerification(auth.currentUser);
+        showToast('Correo de verificación reenviado. Revisa tu bandeja o Spam.', 'success');
+      } catch (err) {
+        showToast('Espera un minuto antes de reenviar el correo.', 'error');
+      }
+    };
 
     window.logout = async function() {
       clearRealtimeListeners();
       if (inactivityTimer) clearTimeout(inactivityTimer);
       state.currentUser = null;
       state.nomina = [];
+      state.encargados = [];
       state.spaceBookings = [];
       state.serviceBookings = [];
       state.ranchoBookings = [];
@@ -1193,7 +1478,7 @@
       document.getElementById('login-screen').classList.remove('hidden');
       document.getElementById('login-form').reset();
       document.getElementById('admin-login-form').reset();
-      if (state.isAdminMode) window.toggleAdminLoginMode();
+      window.resetLoginBoxes();
     };
 
     function updateUserHeaderCard() {
@@ -1206,7 +1491,7 @@
     function applyUserCommissionVisibility() {
       const u = state.currentUser;
       if (!u) return;
-      const allowed = u.rol === 'admin' ? ALL_COMISION_IDS : (u.comisiones || []);
+      const allowed = (isSuperAdmin() || isEncargado()) ? ALL_COMISION_IDS : (u.comisiones || []);
       let visibleCount = 0;
 
       document.querySelectorAll('.comision-card').forEach(btn => {
@@ -1216,10 +1501,33 @@
         if (show) visibleCount++;
       });
 
-      document.getElementById('section-espacios').classList.toggle('hidden', !['quincho_1', 'quincho_2', 'quincho_3', 'club_martes'].some(id => allowed.includes(id)));
-      document.getElementById('section-servicios').classList.toggle('hidden', !['futbol', 'tenis', 'peluqueria', 'sastreria'].some(id => allowed.includes(id)));
+      document.getElementById('section-espacios').classList.toggle('hidden', !SPACE_IDS.some(id => allowed.includes(id)));
+      document.getElementById('section-servicios').classList.toggle('hidden', !SERVICE_IDS.some(id => allowed.includes(id)));
       document.getElementById('section-rancho').classList.toggle('hidden', !allowed.includes('rancho'));
       document.getElementById('no-comisiones-msg').classList.toggle('hidden', visibleCount > 0);
+    }
+
+    function configureAdminSubtabsForRole() {
+      const managed = getManagedComisiones();
+      const canRancho = isSuperAdmin() || managed.includes('rancho');
+      const canSpaces = isSuperAdmin() || SPACE_IDS.some(id => managed.includes(id));
+      const canServices = isSuperAdmin() || SERVICE_IDS.some(id => managed.includes(id));
+      const superA = isSuperAdmin();
+
+      document.getElementById('admin-panel-title').textContent = superA ? 'Panel Super Administrador' : 'Panel Encargado de Comisión';
+      document.getElementById('admin-role-badge').textContent = superA ? 'Super Admin' : 'Encargado';
+
+      document.getElementById('admin-tab-rancho').classList.toggle('hidden', !canRancho);
+      document.getElementById('admin-tab-espacios').classList.toggle('hidden', !canSpaces);
+      document.getElementById('admin-tab-servicios').classList.toggle('hidden', !canServices);
+      document.getElementById('admin-tab-nomina').classList.toggle('hidden', !superA);
+      document.getElementById('admin-tab-encargados').classList.toggle('hidden', !superA);
+
+      // Elegir la primera pestaña disponible por defecto
+      if (canRancho) state.adminSubtab = 'rancho';
+      else if (canSpaces) state.adminSubtab = 'espacios';
+      else if (canServices) state.adminSubtab = 'servicios';
+      else if (superA) state.adminSubtab = 'nomina';
     }
 
     // ==================== NAVEGACIÓN ====================
@@ -1247,7 +1555,7 @@
       } else if (tab === 'bookings') {
         showOnlyView('view-bookings');
         renderMyBookings();
-      } else if (tab === 'admin' && state.currentUser?.rol === 'admin') {
+      } else if (tab === 'admin' && (isSuperAdmin() || isEncargado())) {
         showOnlyView('view-admin');
         window.switchAdminSubtab(state.adminSubtab || 'rancho');
       }
@@ -1260,10 +1568,13 @@
       if (!document.getElementById('view-rancho').classList.contains('hidden')) window.refreshRanchoView();
       if (!document.getElementById('view-bookings').classList.contains('hidden')) renderMyBookings();
       if (!document.getElementById('view-admin').classList.contains('hidden')) {
-        window.renderAdminRancho();
+        if (canManageComision('rancho')) window.renderAdminRancho();
         renderAdminSpaces();
         window.renderAdminServices();
-        window.renderAdminNomina();
+        if (isSuperAdmin()) {
+          window.renderAdminNomina();
+          renderAdminEncargados();
+        }
       }
     }
 
@@ -1369,7 +1680,7 @@
             await addDoc(collection(db, 'solicitudes_espacios'), payload);
           }
           document.getElementById('space-booking-form').reset();
-          showToast('Solicitud enviada a revisión de administración.', 'success');
+          showToast('Solicitud enviada a revisión.', 'success');
           window.switchTab('bookings');
         } catch (err) {
           console.error(err);
@@ -1604,14 +1915,16 @@
       });
     };
 
-    // ==================== PANEL ADMINISTRADOR ====================
+    // ==================== PANEL ADMINISTRADOR / ENCARGADOS ====================
     window.switchAdminSubtab = function(subtab) {
       state.adminSubtab = subtab;
-      ['rancho', 'espacios', 'servicios', 'nomina'].forEach(t => {
+      ['rancho', 'espacios', 'servicios', 'nomina', 'encargados'].forEach(t => {
         const btn = document.getElementById(`admin-tab-${t}`);
-        btn.className = t === subtab
-          ? 'py-2 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-sm transition'
-          : 'py-2 rounded-xl text-xs font-semibold text-slate-500 transition';
+        if (!btn) return;
+        const isHidden = btn.classList.contains('hidden');
+        btn.className = `${isHidden ? 'hidden ' : ''}flex-1 min-w-[68px] py-2 px-2 rounded-xl text-xs transition ${
+          t === subtab ? 'font-bold bg-white text-slate-900 shadow-sm' : 'font-semibold text-slate-500'
+        }`;
         document.getElementById(`admin-panel-${t}`).classList.toggle('hidden', t !== subtab);
       });
 
@@ -1625,12 +1938,15 @@
         const d = document.getElementById('admin-services-date');
         if (!d.value) d.value = addDaysStr(0);
         window.renderAdminServices();
-      } else if (subtab === 'nomina') {
+      } else if (subtab === 'nomina' && isSuperAdmin()) {
         window.renderAdminNomina();
+      } else if (subtab === 'encargados' && isSuperAdmin()) {
+        renderAdminEncargados();
       }
     };
 
     window.renderAdminRancho = function() {
+      if (!canManageComision('rancho')) return;
       const dateStr = document.getElementById('admin-rancho-date').value || addDaysStr(1);
       const filtered = state.ranchoBookings.filter(r => r.fecha === dateStr);
       document.getElementById('admin-rancho-total').textContent = filtered.length;
@@ -1670,6 +1986,7 @@
     };
 
     window.openEditMenuModal = function() {
+      if (!canManageComision('rancho')) return showToast('Sin permisos para editar el menú.', 'error');
       const m = state.ranchoMenus || getDefaultRanchoMenus();
       for (let i = 1; i <= 5; i++) {
         document.getElementById(`menu-day-${i}`).value = m[i] || '';
@@ -1679,6 +1996,7 @@
 
     document.getElementById('menu-edit-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!canManageComision('rancho')) return;
       const updated = {};
       for (let i = 1; i <= 5; i++) {
         updated[i] = document.getElementById(`menu-day-${i}`).value.trim();
@@ -1694,7 +2012,7 @@
         showToast('Minuta semanal publicada en vivo.', 'success');
       } catch (err) {
         console.error(err);
-        showToast('No se pudo actualizar la minuta.', 'error');
+        showToast('No tienes permisos para actualizar la minuta.', 'error');
       }
     });
 
@@ -1723,10 +2041,13 @@
     };
 
     function renderAdminSpaces() {
-      const list = [...state.spaceBookings].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const list = state.spaceBookings
+        .filter(b => canManageComision(b.espacioId))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
       const container = document.getElementById('admin-spaces-list');
       if (!list.length) {
-        container.innerHTML = '<div class="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-slate-200">No hay solicitudes de espacios.</div>';
+        container.innerHTML = '<div class="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-slate-200">No hay solicitudes de espacios asignados.</div>';
         return;
       }
 
@@ -1779,17 +2100,19 @@
         showToast(`Solicitud marcada como ${estado}.`, 'success');
       } catch (err) {
         console.error(err);
-        showToast('Error al actualizar estado.', 'error');
+        showToast('No tienes permisos para modificar esta solicitud.', 'error');
       }
     };
 
     window.renderAdminServices = function() {
       const dateStr = document.getElementById('admin-services-date').value || addDaysStr(0);
-      const list = state.serviceBookings.filter(b => b.fecha === dateStr).sort((a, b) => (a.bloque || '').localeCompare(b.bloque || ''));
-      const container = document.getElementById('admin-services-list');
+      const list = state.serviceBookings
+        .filter(b => b.fecha === dateStr && canManageComision(b.serviceId))
+        .sort((a, b) => (a.bloque || '').localeCompare(b.bloque || ''));
 
+      const container = document.getElementById('admin-services-list');
       if (!list.length) {
-        container.innerHTML = '<div class="bg-white rounded-2xl p-4 text-center text-xs text-slate-400 border border-slate-200">Sin reservas de servicios para esta fecha.</div>';
+        container.innerHTML = '<div class="bg-white rounded-2xl p-4 text-center text-xs text-slate-400 border border-slate-200">Sin reservas para tus servicios en esta fecha.</div>';
         return;
       }
 
@@ -1811,14 +2134,16 @@
       lucide.createIcons();
     };
 
-    // ==================== GESTIÓN DE NÓMINA ====================
+    // ==================== GESTIÓN DE NÓMINA (SOLO SUPER ADMIN) ====================
     window.renderAdminNomina = function() {
+      if (!isSuperAdmin()) return;
       const q = (document.getElementById('admin-nomina-search').value || '').toLowerCase().trim();
       const filtered = state.nomina.filter(u =>
         !q ||
         (u.nombre || '').toLowerCase().includes(q) ||
         (u.rut || '').toLowerCase().includes(q) ||
-        (u.unidad || '').toLowerCase().includes(q)
+        (u.unidad || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q)
       );
 
       const container = document.getElementById('admin-nomina-list');
@@ -1842,10 +2167,13 @@
               <div class="min-w-0">
                 <div class="font-bold text-slate-900 text-xs truncate">${escapeHtml(u.grado || '')} ${escapeHtml(u.nombre)}</div>
                 <div class="text-[11px] text-slate-500 font-mono">${escapeHtml(u.rut)} • ${escapeHtml(u.celular || '-')}</div>
-                <div class="text-[11px] text-slate-600 font-medium">${escapeHtml(u.unidad || '-')}</div>
+                <div class="text-[11px] text-slate-600 font-medium truncate">
+                  ${escapeHtml(u.unidad || '-')}
+                  ${u.email ? ` • <span class="text-emerald-700 font-semibold">${escapeHtml(u.email)}</span>` : ' • <span class="text-amber-600">Sin correo 2FA</span>'}
+                </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="openEditNominaModal('${escapeHtml(u.id)}')" class="p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200" title="Editar comisiones">
+                <button onclick="openEditNominaModal('${escapeHtml(u.id)}')" class="p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200" title="Editar">
                   <i data-lucide="pencil" class="w-4 h-4"></i>
                 </button>
                 <button onclick="confirmDeleteNominaUser('${escapeHtml(u.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600" title="Eliminar">
@@ -1878,6 +2206,7 @@
       document.getElementById('nomina-rut').readOnly = true;
       document.getElementById('nomina-grado').value = u.grado || GRADOS[0];
       document.getElementById('nomina-name').value = u.nombre || '';
+      document.getElementById('nomina-email').value = u.email || '';
       document.getElementById('nomina-celular').value = u.celular || '';
       document.getElementById('nomina-unit').value = u.unidad || UNIDADES[0];
       const coms = u.comisiones || [];
@@ -1895,6 +2224,7 @@
 
     document.getElementById('nomina-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!isSuperAdmin()) return;
       const rawRut = document.getElementById('nomina-rut').value.trim();
       if (!validateRut(rawRut)) return showToast('El RUT ingresado no es válido.', 'error');
 
@@ -1907,6 +2237,7 @@
         rutClean: rutC,
         grado: document.getElementById('nomina-grado').value,
         nombre: document.getElementById('nomina-name').value.trim(),
+        email: document.getElementById('nomina-email').value.trim().toLowerCase(),
         celular: document.getElementById('nomina-celular').value.trim(),
         unidad: document.getElementById('nomina-unit').value,
         rol: 'usuario',
@@ -1956,6 +2287,7 @@
     };
 
     window.processBulkNomina = async function() {
+      if (!isSuperAdmin()) return;
       const lines = document.getElementById('bulk-nomina-text').value.split('\n').map(l => l.trim()).filter(Boolean);
       if (!lines.length) return showToast('Pega al menos una línea válida.', 'error');
 
@@ -1963,7 +2295,7 @@
       for (const line of lines) {
         const parts = line.split(/[;,]/).map(p => p.trim());
         if (parts.length < 3) continue;
-        const [rawRut, grado, nombre, celular = '', unidad = 'JAL CMLR'] = parts;
+        const [rawRut, grado, nombre, celular = '', unidad = 'JAL CMLR', email = ''] = parts;
         if (!validateRut(rawRut)) continue;
         const rutC = cleanRut(rawRut);
         const payload = {
@@ -1972,6 +2304,7 @@
           rutClean: rutC,
           grado: grado || 'PAC',
           nombre,
+          email: email.toLowerCase(),
           celular,
           unidad,
           rol: 'usuario',
@@ -1994,6 +2327,136 @@
       }
       window.closeModal('bulk-nomina-modal');
       showToast(`${count} funcionarios importados correctamente.`, 'success');
+    };
+
+    // ==================== GESTIÓN DE ENCARGADOS (SOLO SUPER ADMIN) ====================
+    function renderAdminEncargados() {
+      if (!isSuperAdmin()) return;
+      const container = document.getElementById('admin-encargados-list');
+      if (!state.encargados.length) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-slate-200">Aún no hay encargados asignados.</div>';
+        return;
+      }
+
+      container.innerHTML = state.encargados.map(enc => {
+        const coms = enc.comisiones || [];
+        const badges = coms.map(cid => {
+          const meta = COMISIONES_META.find(m => m.id === cid);
+          return `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">${escapeHtml(meta ? meta.label : cid)}</span>`;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 text-xs truncate">${escapeHtml(enc.nombre)}</div>
+                <div class="text-[11px] text-slate-500 font-mono truncate">${escapeHtml(enc.email || enc.id)}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openEditEncargadoModal('${escapeHtml(enc.id)}')" class="p-2 rounded-xl bg-slate-100 text-slate-700" title="Editar permisos">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="confirmDeleteEncargado('${escapeHtml(enc.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600" title="Revocar">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1 pt-1.5 border-t border-slate-100">${badges}</div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    window.openAddEncargadoModal = function() {
+      document.getElementById('encargado-modal-title').textContent = 'Nuevo Encargado de Comisión';
+      document.getElementById('encargado-form').reset();
+      document.getElementById('enc-email').readOnly = false;
+      document.getElementById('enc-password-wrapper').classList.remove('hidden');
+      document.querySelectorAll('input[name="enc-comision"]').forEach(cb => cb.checked = false);
+      document.getElementById('encargado-modal').classList.remove('hidden');
+    };
+
+    window.openEditEncargadoModal = function(emailId) {
+      const enc = state.encargados.find(x => x.id === emailId);
+      if (!enc) return;
+      document.getElementById('encargado-modal-title').textContent = 'Editar Permisos de Encargado';
+      document.getElementById('enc-nombre').value = enc.nombre || '';
+      document.getElementById('enc-email').value = enc.email || enc.id;
+      document.getElementById('enc-email').readOnly = true;
+      document.getElementById('enc-password').value = '';
+      document.getElementById('enc-password-wrapper').classList.add('hidden');
+      const coms = enc.comisiones || [];
+      document.querySelectorAll('input[name="enc-comision"]').forEach(cb => {
+        cb.checked = coms.includes(cb.value);
+      });
+      document.getElementById('encargado-modal').classList.remove('hidden');
+    };
+
+    document.getElementById('encargado-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!isSuperAdmin()) return;
+
+      const nombre = document.getElementById('enc-nombre').value.trim();
+      const email = document.getElementById('enc-email').value.trim().toLowerCase();
+      const password = document.getElementById('enc-password').value;
+      const comisiones = Array.from(document.querySelectorAll('input[name="enc-comision"]:checked')).map(cb => cb.value);
+
+      if (!comisiones.length) return showToast('Selecciona al menos una comisión para este encargado.', 'error');
+
+      try {
+        // Si ingresó contraseña inicial, crear la cuenta en Firebase Auth sin cerrar la sesión del Super Admin
+        if (!useLocalFallback && password && password.length >= 6) {
+          const secondaryApp = initializeApp(firebaseConfig, 'Secondary_' + Date.now());
+          const secondaryAuth = getAuth(secondaryApp);
+          try {
+            const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+            await sendEmailVerification(cred.user);
+            await signOut(secondaryAuth);
+          } catch (authErr) {
+            if (authErr.code !== 'auth/email-already-in-use') {
+              throw authErr;
+            }
+          } finally {
+            await deleteApp(secondaryApp);
+          }
+        }
+
+        const payload = { nombre, email, comisiones, activo: true, updatedAt: Date.now() };
+        if (useLocalFallback) {
+          const idx = state.encargados.findIndex(x => x.id === email);
+          if (idx >= 0) state.encargados[idx] = { id: email, ...payload };
+          else state.encargados.push({ id: email, ...payload });
+          saveLocal();
+          renderAdminEncargados();
+        } else {
+          await setDoc(doc(db, 'encargados', email), payload);
+        }
+
+        window.closeModal('encargado-modal');
+        showToast('Encargado guardado y permisos asignados.', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al guardar encargado: ' + (err.message || ''), 'error');
+      }
+    });
+
+    window.confirmDeleteEncargado = function(emailId) {
+      openConfirmModal('Revocar Encargado', `¿Quitar permisos de encargado a ${emailId}?`, async () => {
+        try {
+          if (useLocalFallback) {
+            state.encargados = state.encargados.filter(x => x.id !== emailId);
+            saveLocal();
+            renderAdminEncargados();
+          } else {
+            await deleteDoc(doc(db, 'encargados', emailId));
+          }
+          showToast('Permisos de encargado revocados.', 'info');
+        } catch (err) {
+          console.error(err);
+          showToast('Error al revocar encargado.', 'error');
+        }
+      });
     };
 
     // ==================== ARRANQUE ====================
