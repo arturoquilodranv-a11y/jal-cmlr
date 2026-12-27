@@ -68,40 +68,44 @@
     <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-sm pointer-events-none space-y-2"></div>
 
     <!-- ==================== PANTALLA DE CARGA ==================== -->
-    <div id="loading-screen" class="fixed inset-0 z-50 max-w-md mx-auto bg-slate-900 text-white flex flex-col items-center justify-center p-6">
-      <div class="w-16 h-16 rounded-3xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/30 mb-4 animate-pulse">
-        <i data-lucide="shield-check" class="w-8 h-8 text-white"></i>
+    <div id="loading-screen" class="fixed inset-0 z-50 max-w-md mx-auto bg-slate-950 text-white flex flex-col items-center justify-center p-6">
+      <div class="w-16 h-16 rounded-3xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/30 mb-4 animate-pulse">
+        <i data-lucide="shield-check" class="w-8 h-8 text-slate-950"></i>
       </div>
       <h1 class="text-xl font-extrabold tracking-tight text-center">Comisiones Administrativas</h1>
-      <p class="text-emerald-400 font-bold text-sm tracking-wide">JAL CMLR</p>
+      <p class="text-amber-400 font-bold text-sm tracking-wide">JAL CMLR</p>
       <p id="loading-status" class="text-xs text-slate-400 mt-4">Conectando con la base de datos...</p>
     </div>
 
     <!-- ==================== PANTALLA DE LOGIN (VALIDACIÓN POR RUT) ==================== -->
-    <section id="login-screen" class="hidden min-h-screen flex flex-col justify-between bg-slate-900 text-white relative overflow-hidden">
-      <!-- Decoración de fondo -->
-      <div class="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none"></div>
-      <div class="absolute top-40 -left-24 w-64 h-64 rounded-full bg-teal-500/15 blur-3xl pointer-events-none"></div>
+    <section id="login-screen" class="hidden min-h-screen flex flex-col justify-between bg-slate-950 text-white relative overflow-hidden">
+      <!-- Imagen de fondo institucional JAL CMLR (subir como fondo-jal.jpg en GitHub) -->
+      <div
+        class="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105 opacity-75 pointer-events-none"
+        style="background-image: url('./fondo-jal.jpg'), url('https://arturoquilodranv-a11y.github.io/jal-cmlr/fondo-jal.jpg');"
+      ></div>
+      <!-- Degradado oscuro suave para mantener excelente legibilidad sobre el escudo -->
+      <div class="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/55 to-slate-950/90 pointer-events-none"></div>
 
       <!-- Encabezado Login -->
       <div class="p-7 pt-10 relative z-10 space-y-4">
         <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-xs font-medium text-emerald-300 mb-4">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/45 backdrop-blur-sm border border-amber-400/35 text-xs font-semibold text-amber-300 mb-4">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
             Portal Interno JAL CMLR
           </div>
-          <h1 class="text-3xl font-extrabold tracking-tight leading-tight">
-            Comisiones Administrativas<br /><span class="text-emerald-400">JAL CMLR</span>
+          <h1 class="text-3xl font-extrabold tracking-tight leading-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+            Comisiones Administrativas<br /><span class="text-amber-400">JAL CMLR</span>
           </h1>
         </div>
 
         <!-- Misión Institucional JAL CMLR -->
-        <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 space-y-1.5">
-          <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+        <div class="bg-slate-950/65 backdrop-blur-md border border-amber-400/25 rounded-2xl p-4 space-y-1.5 shadow-lg">
+          <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-300">
             <i data-lucide="compass" class="w-3.5 h-3.5"></i>
             <span>Misión JAL CMLR</span>
           </div>
-          <p class="text-xs text-slate-200 leading-relaxed">
+          <p class="text-xs text-slate-100 leading-relaxed">
             Proporcionar el apoyo administrativo, logístico, de bienestar y de servicios generales a las unidades, escuelas e institutos del Campo Militar "La Reina", asegurando la óptima disponibilidad de sus instalaciones, alimentación y comisiones en beneficio de todo el personal.
           </p>
         </div>
