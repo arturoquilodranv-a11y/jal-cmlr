@@ -84,17 +84,27 @@
       <div class="absolute top-40 -left-24 w-64 h-64 rounded-full bg-teal-500/15 blur-3xl pointer-events-none"></div>
 
       <!-- Encabezado Login -->
-      <div class="p-7 pt-12 relative z-10">
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-xs font-medium text-emerald-300 mb-5">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          Portal Interno JAL CMLR
+      <div class="p-7 pt-10 relative z-10 space-y-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-xs font-medium text-emerald-300 mb-4">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Portal Interno JAL CMLR
+          </div>
+          <h1 class="text-3xl font-extrabold tracking-tight leading-tight">
+            Comisiones Administrativas<br /><span class="text-emerald-400">JAL CMLR</span>
+          </h1>
         </div>
-        <h1 class="text-3xl font-extrabold tracking-tight leading-tight">
-          Comisiones Administrativas<br /><span class="text-emerald-400">JAL CMLR</span>
-        </h1>
-        <p class="text-slate-300 text-sm mt-2.5 leading-relaxed">
-          Ingresa con tu RUT para acceder únicamente a las comisiones en las que estás inscrito y obtener tu ticket de atención.
-        </p>
+
+        <!-- Misión Institucional JAL CMLR -->
+        <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 space-y-1.5">
+          <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+            <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+            <span>Misión JAL CMLR</span>
+          </div>
+          <p class="text-xs text-slate-200 leading-relaxed">
+            Proporcionar el apoyo administrativo, logístico, de bienestar y de servicios generales a las unidades, escuelas e institutos del Campo Militar "La Reina", asegurando la óptima disponibilidad de sus instalaciones, alimentación y comisiones en beneficio de todo el personal.
+          </p>
+        </div>
       </div>
 
       <!-- Tarjeta Formulario Login -->
@@ -426,18 +436,48 @@
               <input type="date" id="rancho-date-input" onchange="onRanchoDateChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
 
+            <!-- Menú del día seleccionado -->
+            <div id="rancho-selected-menu-card" class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-3.5 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                  <i data-lucide="chef-hat" class="w-3.5 h-3.5"></i>
+                  <span id="rancho-menu-day-title">Menú del día</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">Comida única</span>
+              </div>
+              <p id="rancho-menu-day-desc" class="text-xs font-semibold text-slate-800 leading-relaxed"></p>
+            </div>
+
+            <!-- Minuta Semanal (Lunes a Viernes) -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                  <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-slate-500"></i>
+                  Minuta Semanal (Lunes a Viernes)
+                </span>
+              </div>
+              <div id="rancho-weekly-menu-list" class="space-y-1.5"></div>
+            </div>
+
             <!-- Si ya confirmó ese día -->
             <div id="rancho-already-booked" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3">
-              <div class="flex items-center gap-2.5 text-emerald-800">
-                <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i>
-                <div>
-                  <h4 class="font-bold text-sm">Almuerzo ya confirmado</h4>
-                  <p id="rancho-booked-summary" class="text-xs text-emerald-700"></p>
+              <div class="flex items-center gap-2.5">
+                <div class="p-2 rounded-xl bg-emerald-600 text-white shrink-0">
+                  <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                  <h4 class="font-bold text-emerald-950 text-sm">Almuerzo confirmado</h4>
+                  <p id="rancho-booked-summary" class="text-xs text-emerald-700 capitalize"></p>
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="openCurrentRanchoTicket()" class="py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs shadow-sm">Ver Ticket</button>
-                <button type="button" onclick="cancelCurrentRanchoBooking()" class="py-2.5 rounded-xl bg-white border border-rose-200 text-rose-600 font-bold text-xs">Cancelar</button>
+                <button type="button" onclick="openCurrentRanchoTicket()" class="py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+                  <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
+                  <span>Ver Ticket</span>
+                </button>
+                <button type="button" onclick="cancelCurrentRanchoBooking()" class="py-2.5 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">
+                  Cancelar
+                </button>
               </div>
             </div>
 
@@ -482,15 +522,21 @@
                 <input type="date" id="admin-rancho-date" onchange="renderAdminRancho()" class="px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white focus:outline-none" />
               </div>
 
-              <div class="flex items-end justify-between">
+              <div class="flex items-end justify-between gap-2">
                 <div>
                   <span id="admin-rancho-total" class="text-5xl font-extrabold tracking-tight">0</span>
                   <span class="text-xs text-slate-300 ml-1.5 font-medium">porciones (comida única)</span>
                 </div>
-                <button onclick="exportRanchoCSV()" class="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition shadow-md">
-                  <i data-lucide="download" class="w-4 h-4"></i>
-                  <span>Exportar CSV</span>
-                </button>
+                <div class="flex flex-col gap-1.5">
+                  <button onclick="openEditMenuModal()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
+                    <i data-lucide="chef-hat" class="w-3.5 h-3.5"></i>
+                    <span>Editar Menú</span>
+                  </button>
+                  <button onclick="exportRanchoCSV()" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-md">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Exportar CSV</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -830,6 +876,46 @@
       </div>
     </div>
 
+    <!-- ==================== MODAL: EDITAR MINUTA SEMANAL DEL RANCHO ==================== -->
+    <div id="menu-modal" class="hidden fixed inset-0 z-50 max-w-md mx-auto bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div class="w-full bg-white rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl animate-slide-up max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Minuta Semanal del Rancho</h3>
+            <p class="text-xs text-slate-500">Define el menú que verán los usuarios de lunes a viernes.</p>
+          </div>
+          <button onclick="closeModal('menu-modal')" class="p-2 rounded-full bg-slate-100 text-slate-500">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <form id="menu-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Lunes</label>
+            <input type="text" id="menu-input-1" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Martes</label>
+            <input type="text" id="menu-input-2" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Miércoles</label>
+            <input type="text" id="menu-input-3" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Jueves</label>
+            <input type="text" id="menu-input-4" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Viernes</label>
+            <input type="text" id="menu-input-5" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg">
+            Guardar y Publicar Minuta
+          </button>
+        </form>
+      </div>
+    </div>
+
   </div>
 
   <!-- ==================== LÓGICA DE LA APLICACIÓN + FIREBASE ==================== -->
@@ -900,26 +986,41 @@
       nomina: [],
       spaceBookings: [],
       serviceBookings: [],
-      ranchoBookings: []
+      ranchoBookings: [],
+      ranchoMenus: {}
     };
 
-    // ==================== UTILIDADES GENERALES ====================
+    const WEEKDAY_NAMES = {
+      1: 'Lunes',
+      2: 'Martes',
+      3: 'Miércoles',
+      4: 'Jueves',
+      5: 'Viernes'
+    };
+
+    function getDefaultRanchoMenus() {
+      return {
+        1: 'Ensalada mixta • Pollo arvejado con arroz graneado • Fruta de estación y jugo',
+        2: 'Tomate a la chilena • Carbonada tradicional de vacuno • Jalea con fruta y jugo',
+        3: 'Ensalada de lechuga y apio • Tallarines con salsa boloñesa • Compota y jugo',
+        4: 'Ensalada de betarraga • Legumbres del día (porotos o lentejas) • Postre de leche y jugo',
+        5: 'Ensalada surtida • Pescado al horno con puré de papas • Fruta de estación y jugo'
+      };
+    }
+
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
-      const colors = {
+      if (!container) return;
+      const styles = {
         success: 'bg-emerald-600 text-white',
         error: 'bg-rose-600 text-white',
         info: 'bg-slate-900 text-white'
       };
       const el = document.createElement('div');
-      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold text-center animate-fade-in`;
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs font-bold flex items-center justify-between gap-2 animate-fade-in ${styles[type] || styles.info}`;
       el.textContent = message;
       container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity 0.25s';
-        setTimeout(() => el.remove(), 260);
-      }, 3200);
+      setTimeout(() => el.remove(), 3200);
     }
 
     function openConfirmModal(title, message, onConfirm) {
@@ -1010,6 +1111,7 @@
         localStorage.setItem('jal_cmlr_spaces', JSON.stringify(state.spaceBookings));
         localStorage.setItem('jal_cmlr_services', JSON.stringify(state.serviceBookings));
         localStorage.setItem('jal_cmlr_rancho', JSON.stringify(state.ranchoBookings));
+        localStorage.setItem('jal_cmlr_menus', JSON.stringify(state.ranchoMenus));
       } catch (e) { console.warn(e); }
     }
 
@@ -1020,9 +1122,11 @@
         state.spaceBookings = JSON.parse(localStorage.getItem('jal_cmlr_spaces') || '[]');
         state.serviceBookings = JSON.parse(localStorage.getItem('jal_cmlr_services') || '[]');
         state.ranchoBookings = JSON.parse(localStorage.getItem('jal_cmlr_rancho') || '[]');
+        state.ranchoMenus = JSON.parse(localStorage.getItem('jal_cmlr_menus') || 'null') || getDefaultRanchoMenus();
       } else {
         state.nomina = getDefaultNomina();
         state.ranchoBookings = getDefaultRancho();
+        state.ranchoMenus = getDefaultRanchoMenus();
         saveLocalState();
       }
     }
@@ -1045,6 +1149,7 @@
 
     // ==================== INICIALIZACIÓN FIREBASE ====================
     async function initApp() {
+      state.ranchoMenus = getDefaultRanchoMenus();
       populateSelects();
       buildApplicantFields('sp-applicant-fields', 'sp');
       buildApplicantFields('sv-applicant-fields', 'sv');
@@ -1108,6 +1213,13 @@
         state.ranchoBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         refreshActiveView();
       }, (err) => console.error('Error rancho:', err));
+
+      onSnapshot(doc(db, 'configuracion', 'rancho_menus'), (snap) => {
+        if (snap.exists()) {
+          state.ranchoMenus = { ...getDefaultRanchoMenus(), ...snap.data() };
+          refreshActiveView();
+        }
+      }, (err) => console.error('Error menus:', err));
     }
 
     function populateSelects() {
@@ -1642,6 +1754,8 @@
 
     function renderRanchoViewState() {
       const dateStr = document.getElementById('rancho-date-input').value || addDaysStr(1);
+      renderRanchoMenusUI(dateStr);
+
       const existing = state.ranchoBookings.find(
         r => r.fecha === dateStr && r.rutClean === state.currentUser.rutClean
       );
@@ -1656,6 +1770,38 @@
         fillApplicantFields('rn');
       }
       lucide.createIcons();
+    }
+
+    function renderRanchoMenusUI(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dayOfWeek = new Date(y, m - 1, d).getDay(); // 0=Dom, 1=Lun ... 5=Vie, 6=Sáb
+      const menus = state.ranchoMenus || getDefaultRanchoMenus();
+
+      const dayTitleEl = document.getElementById('rancho-menu-day-title');
+      const dayDescEl = document.getElementById('rancho-menu-day-desc');
+
+      if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+        dayTitleEl.textContent = `Menú del ${WEEKDAY_NAMES[dayOfWeek]}`;
+        dayDescEl.textContent = menus[dayOfWeek] || 'Menú por confirmar con cocina.';
+      } else {
+        dayTitleEl.textContent = dayOfWeek === 6 ? 'Menú Sábado' : 'Menú Domingo';
+        dayDescEl.textContent = 'Fin de semana: servicio sujeto a confirmación de guardia / cocina.';
+      }
+
+      const listEl = document.getElementById('rancho-weekly-menu-list');
+      listEl.innerHTML = [1, 2, 3, 4, 5].map(num => {
+        const isSelected = num === dayOfWeek;
+        return `
+          <div class="rounded-xl px-3 py-2 border text-xs transition ${
+            isSelected
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+              : 'bg-white border-slate-200/80 text-slate-700'
+          }">
+            <span class="font-extrabold ${isSelected ? 'text-emerald-700' : 'text-slate-900'}">${WEEKDAY_NAMES[num]}:</span>
+            <span class="ml-1">${menus[num] || 'Por definir'}</span>
+          </div>
+        `;
+      }).join('');
     }
 
     window.openCurrentRanchoTicket = function() {
@@ -1912,6 +2058,36 @@
       URL.revokeObjectURL(url);
       showToast('Listado CSV descargado para cocina.', 'success');
     };
+
+    window.openEditMenuModal = function() {
+      const menus = state.ranchoMenus || getDefaultRanchoMenus();
+      for (let i = 1; i <= 5; i++) {
+        document.getElementById(`menu-input-${i}`).value = menus[i] || '';
+      }
+      document.getElementById('menu-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    document.getElementById('menu-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const updated = {};
+      for (let i = 1; i <= 5; i++) {
+        updated[i] = document.getElementById(`menu-input-${i}`).value.trim();
+      }
+      try {
+        state.ranchoMenus = updated;
+        if (useLocalFallback) {
+          saveLocalState();
+        } else {
+          await setDoc(doc(db, 'configuracion', 'rancho_menus'), updated);
+        }
+        closeModal('menu-modal');
+        showToast('Minuta semanal publicada en tiempo real.', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al guardar la minuta.', 'error');
+      }
+    });
 
     // --- ADMIN 2: QUINCHOS Y EVENTOS ---
     function renderAdminEspacios() {
