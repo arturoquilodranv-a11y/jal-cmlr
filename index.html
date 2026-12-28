@@ -1069,7 +1069,11 @@
         }
 
         if (!auth.currentUser) {
-          await signInAnonymously(auth);
+          try {
+            await signInAnonymously(auth);
+          } catch (anonErr) {
+            console.warn('Inicio anónimo no completado:', anonErr.code || anonErr.message);
+          }
         }
 
         document.getElementById('connection-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
@@ -1432,8 +1436,15 @@
         const cred = await signInWithEmailAndPassword(auth, email, password);
         await finalizeStaffLogin(cred.user);
       } catch (err) {
-        registerFailedAttempt();
-        showToast('Correo o contraseña incorrectos.', 'error');
+        console.error('Error login admin:', err.code, err.message);
+        if (err.code && err.code.includes('referer')) {
+          showToast('Dominio bloqueado por Google Cloud. Revisa las restricciones de la API Key.', 'error');
+        } else if (err.code === 'auth/network-request-failed') {
+          showToast('Sin conexión a internet o Firebase bloqueado por la red.', 'error');
+        } else {
+          registerFailedAttempt();
+          showToast('Correo o contraseña incorrectos.', 'error');
+        }
       }
     });
 
