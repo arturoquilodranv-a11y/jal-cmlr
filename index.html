@@ -2105,10 +2105,62 @@
             ${b.estado !== 'rechazada' ? `<button onclick="updateSpaceStatus('${escapeHtml(b.id)}','rechazada')" class="flex-1 py-2 rounded-xl bg-amber-100 text-amber-900 font-bold text-[11px]">Rechazar</button>` : ''}
             <button onclick="cancelBooking('solicitudes_espacios','${escapeHtml(b.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
           </div>
+          ${b.celular ? `
+            <button onclick="notifySpaceByWhatsApp('${escapeHtml(b.id)}')" class="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+              <span>Notificar por WhatsApp (${escapeHtml(b.celular)})</span>
+            </button>
+          ` : ''}
         </div>
       `).join('');
       lucide.createIcons();
     }
+
+    function formatChileanWhatsApp(rawPhone) {
+      let digits = String(rawPhone || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.length === 8) digits = '569' + digits;
+      else if (digits.length === 9 && digits.startsWith('9')) digits = '56' + digits;
+      return digits;
+    }
+
+    window.notifySpaceByWhatsApp = function(id) {
+      const b = spaceBookings.find(x => x.id === id);
+      if (!b) return;
+      const phone = formatChileanWhatsApp(b.celular);
+      if (phone.length < 10) {
+        return showToast('El número de celular registrado no es válido para WhatsApp.', 'error');
+      }
+
+      const fechaTxt = formatReadableDate(b.fecha);
+      const solicitante = `${b.grado ? b.grado + ' ' : ''}${b.nombre || ''}`.trim();
+      let mensaje = '';
+
+      if (b.estado === 'aprobada') {
+        mensaje = `Hola ${solicitante}, desde *JAL CMLR* te informamos que tu solicitud para *${b.espacioNombre}* el día *${fechaTxt}* ha sido *APROBADA* ✅.\n\nYa puedes revisar tu comprobante digital en el portal.`;
+      } else if (b.estado === 'rechazada') {
+        mensaje = `Hola ${solicitante}, desde *JAL CMLR* te informamos que tu solicitud para *${b.espacioNombre}* el día *${fechaTxt}* no pudo ser aprobada en esta ocasión ❌.\n\nSi necesitas coordinar otra fecha, puedes respondernos por este medio.`;
+      } else {
+        mensaje = `Hola ${solicitante}, te contactamos desde *JAL CMLR* respecto a tu solicitud pendiente para *${b.espacioNombre}* del día *${fechaTxt}*.`;
+      }
+
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(mensaje)}`, '_blank', 'noopener,noreferrer');
+    };
+
+    window.notifyServiceByWhatsApp = function(id) {
+      const b = serviceBookings.find(x => x.id === id);
+      if (!b) return;
+      const phone = formatChileanWhatsApp(b.celular);
+      if (phone.length < 10) {
+        return showToast('El número de celular registrado no es válido para WhatsApp.', 'error');
+      }
+
+      const fechaTxt = formatReadableDate(b.fecha);
+      const solicitante = `${b.grado ? b.grado + ' ' : ''}${b.nombre || ''}`.trim();
+      const mensaje = `Hola ${solicitante}, te contactamos desde *JAL CMLR* respecto a tu reserva de *${b.serviceNombre}* para el día *${fechaTxt}* a las *${b.hora} hrs*.`;
+
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(mensaje)}`, '_blank', 'noopener,noreferrer');
+    };
 
     window.updateSpaceStatus = async function(id, estado) {
       try {
@@ -2141,57 +2193,9 @@
             <div class="font-bold text-xs text-slate-900">${escapeHtml(b.serviceNombre)} • ${escapeHtml(b.hora)} hrs</div>
             <div class="text-[11px] text-slate-500 truncate">${escapeHtml(b.grado)} ${escapeHtml(b.nombre)} (${escapeHtml(b.unidad)})</div>
           </div>
-          <button onclick="cancelBooking('reservas_servicios','${escapeHtml(b.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-        </div>
-      `).join('');
-      lucide.createIcons();
-    };
-
-    // --- Admin Nómina (Solo Super Admin) ---
-    function populateNominaSelects() {
-      document.getElementById('nomina-grado').innerHTML = GRADOS.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
-      document.getElementById('nomina-unit').innerHTML = UNIDADES.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
-    }
-
-    function renderComisionesCheckboxes(containerId, selected = []) {
-      const set = new Set(selected);
-      document.getElementById(containerId).innerHTML = COMISIONES_CATALOG.map(c => `
-        <label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
-          <input type="checkbox" value="${escapeHtml(c.id)}" ${set.has(c.id) ? 'checked' : ''} class="rounded text-slate-900" />
-          <span class="truncate">${escapeHtml(c.label)}</span>
-        </label>
-      `).join('');
-    }
-
-    window.toggleAllNominaComisiones = function() {
-      const boxes = document.querySelectorAll('#nomina-comisiones-checks input[type="checkbox"]');
-      const allChecked = Array.from(boxes).every(b => b.checked);
-      boxes.forEach(b => { b.checked = !allChecked; });
-    };
-
-    window.renderAdminNomina = function() {
-      const q = (document.getElementById('admin-nomina-search').value || '').toLowerCase();
-      const filtered = nominaList.filter(p =>
-        `${p.rut} ${p.nombre} ${p.unidad} ${p.email || ''}`.toLowerCase().includes(q)
-      );
-      const list = document.getElementById('admin-nomina-list');
-      if (filtered.length === 0) {
-        list.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200">Sin funcionarios encontrados.</div>';
-        return;
-      }
-
-      list.innerHTML = filtered.map(p => `
-        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="font-bold text-xs text-slate-900 truncate">${escapeHtml(p.grado)} ${escapeHtml(p.nombre)}</div>
-            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(p.rut)} • ${escapeHtml(p.unidad)}</div>
-            <div class="text-[10px] ${p.email ? 'text-emerald-700' : 'text-slate-400'} truncate">
-              ${p.email ? '2FA Correo: ' + escapeHtml(p.email) : 'Sin correo 2FA'} • ${(p.comisiones || []).length} comisiones
-            </div>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button onclick="editNomina('${escapeHtml(p.id)}')" class="p-2 rounded-xl bg-slate-100 text-slate-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-            <button onclick="cancelBooking('nomina_habilitada','${escapeHtml(p.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${b.celular ? `<button onclick="notifyServiceByWhatsApp('${escapeHtml(b.id)}')" class="p-2 rounded-xl bg-emerald-50 text-emerald-700" title="Avisar por WhatsApp"><i data-lucide="message-circle" class="w-4 h-4"></i></button>` : ''}
+            <button onclick="cancelBooking('reservas_servicios','${escapeHtml(b.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
           </div>
         </div>
       `).join('');
