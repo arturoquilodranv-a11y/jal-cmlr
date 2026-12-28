@@ -159,14 +159,19 @@
           </div>
           <div>
             <label for="admin-password" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Contraseña</label>
-            <input
-              type="password"
-              id="admin-password"
-              placeholder="••••••••"
-              autocomplete="current-password"
-              required
-              class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
-            />
+            <div class="relative">
+              <input
+                type="password"
+                id="admin-password"
+                placeholder="••••••••"
+                autocomplete="current-password"
+                required
+                class="w-full pl-4 pr-11 py-3 rounded-2xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 transition"
+              />
+              <button type="button" onclick="toggleAdminPasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700" title="Mostrar contraseña">
+                <i id="admin-pass-eye" data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
           </div>
           <button
             type="submit"
@@ -175,6 +180,11 @@
             <i data-lucide="lock" class="w-4 h-4"></i>
             <span>Ingresar al Panel</span>
           </button>
+          <div class="text-center">
+            <button type="button" onclick="sendAdminPasswordReset()" class="text-[11px] font-bold text-amber-700 hover:text-amber-900 underline">
+              ¿Olvidaste tu contraseña? Restablecer por correo
+            </button>
+          </div>
         </form>
 
         <!-- Aviso: Doble Verificación de Correo Pendiente (Admin / Encargado) -->
@@ -757,16 +767,26 @@
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
       sendEmailVerification,
+      sendPasswordResetEmail,
       sendSignInLinkToEmail,
       isSignInWithEmailLink,
       signInWithEmailLink,
       signOut
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
-      getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
+      getFirestore,
+      collection,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      serverTimestamp
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // ==================== CONFIGURACIÓN FIREBASE (PROYECTO jal-cmlr) ====================
+    // ==================== CONFIGURACIÓN FIREBASE REAL (jal-cmlr) ====================
     const firebaseConfig = {
       apiKey: "AIzaSyDygnHxn5V6BOen3h1jfRkYLn1au90eROs",
       authDomain: "jal-cmlr.firebaseapp.com",
@@ -776,108 +796,80 @@
       appId: "1:941033225990:web:b193aa8e01b8d131d6a887"
     };
 
-    // Correo único del Super Administrador (debe coincidir con las Reglas de Firestore)
-    const SUPER_ADMIN_EMAIL = 'arturoquilodranv@gmail.com';
+    const SUPER_ADMIN_EMAIL = "arturoquilodranv@gmail.com";
 
-    // ==================== CATÁLOGOS INSTITUCIONALES ====================
-    const GRADOS = ['GRL', 'CRL', 'TCL', 'MAY', 'CAP', 'TTE', 'STE', 'SOM', 'SOF', 'SG1', 'SG2', 'CB1', 'CB2', 'CBO', 'SLC', 'ECP', 'PAC'];
-    const UNIDADES = ['JAL CMLR', 'CMLR', 'ESC. TELECOM.', 'ESC. INTEL.', 'ESC. PARAC.', 'BING. N° 1', 'R.P.M. N° 1', 'HOSPITAL MILITAR', 'OTRA UNIDAD'];
-
-    const SPACES = {
-      quincho_1: { id: 'quincho_1', name: 'Quincho 1 JAL CMLR', subtitle: 'Capacidad máxima 40 personas' },
-      quincho_2: { id: 'quincho_2', name: 'Quincho JAL CMLR La Trinchera', subtitle: 'Capacidad máxima 30 personas' },
-      quincho_3: { id: 'quincho_3', name: 'Quincho Padre Hurtado', subtitle: 'Capacidad máxima 25 personas' },
-      club_martes: { id: 'club_martes', name: 'Club Martes Sala de Eventos', subtitle: 'Salón de eventos institucionales' }
-    };
-
-    const SERVICES = {
-      futbol: { id: 'futbol', name: 'Cancha de Fútbol', slots: ['09:00', '10:00', '11:00', '16:00', '17:00', '18:00', '19:00', '20:00'] },
-      tenis: { id: 'tenis', name: 'Cancha de Tenis', slots: ['08:00', '09:00', '10:00', '11:00', '15:00', '16:00', '17:00', '18:00', '19:00'] },
-      peluqueria: { id: 'peluqueria', name: 'Peluquería', slots: ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:30', '15:00', '15:30', '16:00'] },
-      sastreria: { id: 'sastreria', name: 'Sastrería', slots: ['08:30', '09:30', '10:30', '11:30', '14:30', '15:30', '16:30'] }
-    };
-
-    const COMISIONES_META = [
-      { id: 'quincho_1', label: 'Quincho 1 JAL CMLR' },
-      { id: 'quincho_2', label: 'Quincho La Trinchera' },
-      { id: 'quincho_3', label: 'Quincho Padre Hurtado' },
-      { id: 'club_martes', label: 'Club Martes Sala de Eventos' },
-      { id: 'futbol', label: 'Cancha de Fútbol' },
-      { id: 'tenis', label: 'Cancha de Tenis' },
-      { id: 'peluqueria', label: 'Peluquería' },
-      { id: 'sastreria', label: 'Sastrería' },
-      { id: 'rancho', label: 'Rancho (y Menú)' }
+    // ==================== CATÁLOGOS OFICIALES JAL CMLR ====================
+    const COMISIONES_CATALOG = [
+      { id: 'quincho_1', label: 'Quincho 1 JAL CMLR', group: 'espacios', subtitle: 'Capacidad máxima 40 personas' },
+      { id: 'quincho_2', label: 'Quincho JAL CMLR La Trinchera', group: 'espacios', subtitle: 'Capacidad máxima 30 personas' },
+      { id: 'quincho_3', label: 'Quincho Padre Hurtado', group: 'espacios', subtitle: 'Capacidad máxima 25 personas' },
+      { id: 'club_martes', label: 'Club Martes Sala de Eventos', group: 'espacios', subtitle: 'Salón institucional de eventos' },
+      { id: 'futbol', label: 'Cancha de Fútbol', group: 'servicios', slots: ['08:00', '09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'] },
+      { id: 'tenis', label: 'Cancha de Tenis', group: 'servicios', slots: ['08:00', '09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'] },
+      { id: 'peluqueria', label: 'Peluquería', group: 'servicios', slots: ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '14:30', '15:00', '15:30', '16:00', '16:30'] },
+      { id: 'sastreria', label: 'Sastrería', group: 'servicios', slots: ['08:30', '09:30', '10:30', '11:30', '14:30', '15:30', '16:30'] },
+      { id: 'rancho', label: 'Rancho / Almuerzo', group: 'rancho' }
     ];
-    const ALL_COMISION_IDS = COMISIONES_META.map(c => c.id);
-    const SPACE_IDS = ['quincho_1', 'quincho_2', 'quincho_3', 'club_martes'];
-    const SERVICE_IDS = ['futbol', 'tenis', 'peluqueria', 'sastreria'];
 
-    const WEEKDAY_NAMES = {
-      1: 'Lunes',
-      2: 'Martes',
-      3: 'Miércoles',
-      4: 'Jueves',
-      5: 'Viernes'
+    const ALL_COMISION_IDS = COMISIONES_CATALOG.map(c => c.id);
+
+    const GRADOS = [
+      'GDE', 'GDB', 'CRL', 'TCL', 'MAY', 'CAP', 'TTE', 'STE', 'ALF',
+      'SOM', 'SOF', 'SG1', 'SG2', 'CB1', 'CB2', 'CBO', 'SLC', 'PAC', 'EC', 'Civil'
+    ];
+
+    const UNIDADES = [
+      'JAL CMLR', 'CG CMLR', 'Esc. de Suboficiales', 'Esc. de Telecomunicaciones',
+      'Esc. de Infantería', 'Esc. de Caballería Blindada', 'Esc. de Ingenieros',
+      'Reg. Logístico N°1', 'BING N°1', 'BATCOM', 'CESIM', 'Otra Unidad'
+    ];
+
+    const DEFAULT_MENU = {
+      1: 'Cazuela de vacuno con ensalada surtida y fruta de estación',
+      2: 'Pollo arvejado con arroz graneado, ensalada de tomate y jalea',
+      3: 'Tallarines a la boloñesa, ensalada de lechuga y flan',
+      4: 'Carne mechada con puré de papas, ensalada chilena y compota',
+      5: 'Pescado al horno con papas mayo, ensalada verde y postre'
     };
+
+    const DAY_NAMES = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes' };
 
     // ==================== ESTADO GLOBAL ====================
+    let app = null;
     let auth = null;
     let db = null;
     let useLocalFallback = false;
+
+    let currentUser = null; // { uid, rut, grado, nombre, celular, unidad, email, role: 'user'|'encargado'|'superadmin', comisiones: [] }
+    let activeSpaceId = null;
+    let activeServiceId = null;
+    let selectedSpaceDate = null;
+    let selectedServiceSlot = null;
+    let calendarYear = new Date().getFullYear();
+    let calendarMonth = new Date().getMonth();
+    let activeAdminSubtab = 'rancho';
     let ranchoChartInstance = null;
-    let activeUnsubscribers = [];
+    let editingNominaRut = null;
+    let editingEncargadoEmail = null;
+
+    let spaceBookings = [];
+    let serviceBookings = [];
+    let ranchoBookings = [];
+    let nominaList = [];
+    let encargadosList = [];
+    let weeklyMenu = { ...DEFAULT_MENU };
+    let unsubscribers = [];
+
+    // Seguridad: bloqueo por intentos fallidos e inactividad
     let failedAttempts = 0;
     let lockoutUntil = 0;
     let inactivityTimer = null;
-    const INACTIVITY_LIMIT_MS = 30 * 60 * 1000;
+    const INACTIVITY_MS = 30 * 60 * 1000;
 
-    const state = {
-      currentUser: null,
-      isAdminMode: false,
-      activeTab: 'home',
-      adminSubtab: 'rancho',
-      activeSpaceId: null,
-      calendarDate: new Date(),
-      selectedSpaceDate: null,
-      activeServiceId: null,
-      selectedServiceDate: null,
-      selectedServiceSlot: null,
-      nomina: [],
-      encargados: [],
-      spaceBookings: [],
-      serviceBookings: [],
-      ranchoBookings: [],
-      ranchoMenus: {},
-      myBookingsCache: []
-    };
-
-    function getDefaultRanchoMenus() {
-      return {
-        1: 'Pollo arvejado con arroz primavera + ensalada surtida + fruta de estación',
-        2: 'Lasaña boloñesa casera + ensalada chilena + jalea',
-        3: 'Cazuela de vacuno tradicional + pan amasado + compota de fruta',
-        4: 'Pescado al horno con puré rústico + ensalada verde + flan',
-        5: 'Carne mechada con papas doradas + ensalada mixta + postre del día'
-      };
-    }
-
-    // ==================== UTILIDADES Y SEGURIDAD ====================
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const colors = {
-        success: 'bg-emerald-600 text-white',
-        error: 'bg-rose-600 text-white',
-        info: 'bg-slate-900 text-white'
-      };
-      const el = document.createElement('div');
-      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-center animate-fade-in pointer-events-auto`;
-      el.textContent = message;
-      container.appendChild(el);
-      setTimeout(() => el.remove(), 3800);
-    }
-
+    // ==================== UTILIDADES DE SEGURIDAD Y FORMATO ====================
     function escapeHtml(str) {
-      return String(str ?? '')
+      if (str === null || str === undefined) return '';
+      return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -885,550 +877,320 @@
         .replace(/'/g, '&#39;');
     }
 
-    function maskEmail(email) {
-      const [user, domain] = String(email || '').split('@');
-      if (!domain) return email;
-      const visible = user.slice(0, Math.min(2, user.length));
-      return `${visible}***@${domain}`;
-    }
-
     function sanitizeCsvCell(val) {
-      const s = String(val ?? '').replace(/"/g, '""');
-      return /^[=+\-@]/.test(s) ? `"'${s}"` : `"${s}"`;
-    }
-
-    function isSuperAdmin() {
-      return state.currentUser?.rol === 'superadmin';
-    }
-
-    function isEncargado() {
-      return state.currentUser?.rol === 'encargado';
-    }
-
-    function canManageComision(cid) {
-      if (isSuperAdmin()) return true;
-      if (isEncargado()) return (state.currentUser?.managedComisiones || []).includes(cid);
-      return false;
-    }
-
-    function getManagedComisiones() {
-      if (isSuperAdmin()) return [...ALL_COMISION_IDS];
-      if (isEncargado()) return state.currentUser?.managedComisiones || [];
-      return [];
-    }
-
-    function resetInactivityTimer() {
-      if (inactivityTimer) clearTimeout(inactivityTimer);
-      if (!state.currentUser) return;
-      inactivityTimer = setTimeout(() => {
-        if (state.currentUser) {
-          window.logout();
-          showToast('Sesión cerrada automáticamente por inactividad.', 'info');
-        }
-      }, INACTIVITY_LIMIT_MS);
-    }
-
-    ['click', 'keydown', 'touchstart'].forEach(evt => {
-      document.addEventListener(evt, resetInactivityTimer, { passive: true });
-    });
-
-    window.closeModal = function(id) {
-      document.getElementById(id).classList.add('hidden');
-    };
-
-    function openConfirmModal(title, message, onConfirm) {
-      document.getElementById('confirm-title').textContent = title;
-      document.getElementById('confirm-message').textContent = message;
-      const btn = document.getElementById('confirm-ok-btn');
-      const clone = btn.cloneNode(true);
-      btn.parentNode.replaceChild(clone, btn);
-      clone.addEventListener('click', () => {
-        window.closeModal('confirm-modal');
-        onConfirm();
-      });
-      document.getElementById('confirm-modal').classList.remove('hidden');
+      let s = String(val ?? '').replace(/"/g, '""');
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return `"${s}"`;
     }
 
     function cleanRut(rut) {
       return String(rut || '').replace(/[^0-9kK]/g, '').toUpperCase();
     }
 
-    function formatRut(rut) {
-      const c = cleanRut(rut);
-      if (c.length <= 1) return c;
-      const body = c.slice(0, -1);
-      const dv = c.slice(-1);
-      return `${body.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}-${dv}`;
+    function formatRut(value) {
+      const cleaned = cleanRut(value);
+      if (cleaned.length <= 1) return cleaned;
+      const body = cleaned.slice(0, -1);
+      const dv = cleaned.slice(-1);
+      const formattedBody = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return `${formattedBody}-${dv}`;
     }
 
-    function validateRut(rut) {
-      const c = cleanRut(rut);
-      if (c.length < 7) return false;
-      const body = c.slice(0, -1);
-      const dv = c.slice(-1);
-      let sum = 0, mult = 2;
-      for (let i = body.length - 1; i >= 0; i--) {
-        sum += parseInt(body[i], 10) * mult;
-        mult = mult === 7 ? 2 : mult + 1;
-      }
-      const res = 11 - (sum % 11);
-      const expected = res === 11 ? '0' : res === 10 ? 'K' : String(res);
-      return dv === expected;
+    function maskEmail(email) {
+      const parts = String(email || '').split('@');
+      if (parts.length !== 2) return email;
+      const name = parts[0];
+      const visible = name.slice(0, Math.min(2, name.length));
+      return `${visible}***@${parts[1]}`;
     }
 
-    function addDaysStr(offsetDays) {
+    function getTodayISO() {
       const d = new Date();
-      d.setDate(d.getDate() + offsetDays);
-      return d.toISOString().split('T')[0];
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
     }
 
-    function formatDateHuman(dateStr) {
-      if (!dateStr) return '';
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      return dt.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+    function formatReadableDate(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      const date = new Date(y, m - 1, d);
+      return date.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
     }
 
-    function getStatusBadgeHtml(estado) {
-      if (estado === 'aprobado') return '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold uppercase">Aprobado</span>';
-      if (estado === 'rechazado') return '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold uppercase">Rechazado</span>';
-      return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-extrabold uppercase">Pendiente</span>';
+    function getComisionInfo(id) {
+      return COMISIONES_CATALOG.find(c => c.id === id) || { id, label: id, group: 'otros' };
     }
 
-    // ==================== FALLBACK LOCAL ====================
-    function loadLocalOrSeed() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('jal_cmlr_local_v2') || 'null');
-        if (saved) {
-          state.nomina = saved.nomina || [];
-          state.encargados = saved.encargados || [];
-          state.spaceBookings = saved.spaceBookings || [];
-          state.serviceBookings = saved.serviceBookings || [];
-          state.ranchoBookings = saved.ranchoBookings || [];
-          state.ranchoMenus = { ...getDefaultRanchoMenus(), ...(saved.ranchoMenus || {}) };
-        }
-      } catch (_) {}
-    }
-
-    function saveLocal() {
-      if (!useLocalFallback) return;
-      try {
-        localStorage.setItem('jal_cmlr_local_v2', JSON.stringify({
-          nomina: state.nomina,
-          encargados: state.encargados,
-          spaceBookings: state.spaceBookings,
-          serviceBookings: state.serviceBookings,
-          ranchoBookings: state.ranchoBookings,
-          ranchoMenus: state.ranchoMenus
-        }));
-      } catch (_) {}
-    }
-
-    // ==================== INICIALIZACIÓN FIREBASE + EMAIL LINK ====================
-    async function initApp() {
-      state.ranchoMenus = getDefaultRanchoMenus();
-      populateSelects();
-      buildApplicantFields('sp-applicant-fields', 'sp');
-      buildApplicantFields('sv-applicant-fields', 'sv');
-      buildApplicantFields('rn-applicant-fields', 'rn');
-
-      try {
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-
-        // Revisar si el usuario llegó desde un enlace de verificación por correo
-        if (isSignInWithEmailLink(auth, window.location.href)) {
-          document.getElementById('loading-label').textContent = 'Verificando enlace seguro...';
-          let email = localStorage.getItem('jal_pending_email');
-          let rutClean = localStorage.getItem('jal_pending_rut');
-
-          if (!email) {
-            email = window.prompt('Confirma tu correo electrónico para completar el acceso:') || '';
-          }
-          if (!rutClean) {
-            const rawR = window.prompt('Confirma tu RUT para ingresar:') || '';
-            rutClean = cleanRut(rawR);
-          }
-
-          if (email && rutClean) {
-            await signInWithEmailLink(auth, email.trim(), window.location.href);
-            window.history.replaceState({}, document.title, window.location.pathname);
-            localStorage.removeItem('jal_pending_email');
-            localStorage.removeItem('jal_pending_rut');
-
-            const snap = await getDoc(doc(db, 'nomina_habilitada', rutClean));
-            if (snap.exists() && snap.data().activo !== false && (snap.data().email || '').toLowerCase() === email.trim().toLowerCase()) {
-              document.getElementById('loading-screen').classList.add('hidden');
-              enterPortal({ id: snap.id, ...snap.data(), rol: 'usuario' });
-              return;
-            } else {
-              showToast('El correo verificado no coincide con el RUT en nómina.', 'error');
-            }
-          }
-        }
-
-        if (!auth.currentUser) {
-          try {
-            await signInAnonymously(auth);
-          } catch (anonErr) {
-            console.warn('Inicio anónimo no completado:', anonErr.code || anonErr.message);
-          }
-        }
-
-        document.getElementById('connection-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
-        document.getElementById('connection-label').textContent = 'Firebase seguro en vivo';
-      } catch (err) {
-        console.warn('Error inicializando Firebase:', err.message);
-        useLocalFallback = true;
-        loadLocalOrSeed();
-        document.getElementById('connection-dot').className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-        document.getElementById('connection-label').textContent = 'Modo local';
-      }
-
-      document.getElementById('loading-screen').classList.add('hidden');
-      document.getElementById('login-screen').classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function clearRealtimeListeners() {
-      activeUnsubscribers.forEach(unsub => {
-        try { unsub(); } catch (_) {}
-      });
-      activeUnsubscribers = [];
-    }
-
-    function attachRealtimeListeners() {
-      clearRealtimeListeners();
-      if (useLocalFallback || !db) return;
-
-      if (isSuperAdmin()) {
-        activeUnsubscribers.push(
-          onSnapshot(collection(db, 'nomina_habilitada'), (snap) => {
-            state.nomina = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            refreshActiveView();
-          }, (err) => console.error('Error nomina:', err))
-        );
-        activeUnsubscribers.push(
-          onSnapshot(collection(db, 'encargados'), (snap) => {
-            state.encargados = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            refreshActiveView();
-          }, (err) => console.error('Error encargados:', err))
-        );
-      } else if (state.currentUser?.rol === 'usuario' && state.currentUser?.rutClean) {
-        activeUnsubscribers.push(
-          onSnapshot(doc(db, 'nomina_habilitada', state.currentUser.rutClean), (snap) => {
-            if (snap.exists() && snap.data().activo !== false) {
-              state.currentUser = { id: snap.id, ...snap.data(), rol: 'usuario' };
-              applyUserCommissionVisibility();
-            } else {
-              window.logout();
-              showToast('Tu acceso fue revocado por administración.', 'error');
-            }
-          }, (err) => console.error('Error perfil:', err))
-        );
-      }
-
-      activeUnsubscribers.push(
-        onSnapshot(collection(db, 'solicitudes_espacios'), (snap) => {
-          state.spaceBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          refreshActiveView();
-        }, (err) => console.error('Error espacios:', err))
-      );
-
-      activeUnsubscribers.push(
-        onSnapshot(collection(db, 'reservas_servicios'), (snap) => {
-          state.serviceBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          refreshActiveView();
-        }, (err) => console.error('Error servicios:', err))
-      );
-
-      activeUnsubscribers.push(
-        onSnapshot(collection(db, 'rancho_almuerzos'), (snap) => {
-          state.ranchoBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          refreshActiveView();
-        }, (err) => console.error('Error rancho:', err))
-      );
-
-      activeUnsubscribers.push(
-        onSnapshot(doc(db, 'configuracion', 'rancho_menus'), (snap) => {
-          if (snap.exists()) {
-            state.ranchoMenus = { ...getDefaultRanchoMenus(), ...snap.data() };
-            refreshActiveView();
-          }
-        }, (err) => console.error('Error menus:', err))
-      );
-    }
-
-    function populateSelects() {
-      const gradoSel = document.getElementById('nomina-grado');
-      const unitSel = document.getElementById('nomina-unit');
-      gradoSel.innerHTML = GRADOS.map(g => `<option value="${g}">${g}</option>`).join('');
-      unitSel.innerHTML = UNIDADES.map(u => `<option value="${u}">${u}</option>`).join('');
-
-      const checksHtml = (inputName, checkedByDefault) => COMISIONES_META.map(c => `
-        <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-          <input type="checkbox" name="${inputName}" value="${c.id}" class="rounded border-slate-300 text-slate-900" ${checkedByDefault ? 'checked' : ''} />
-          <span>${c.label}</span>
-        </label>
-      `).join('');
-
-      document.getElementById('nomina-comisiones-checks').innerHTML = checksHtml('nomina-comision', true);
-      document.getElementById('enc-comisiones-checks').innerHTML = checksHtml('enc-comision', false);
-    }
-
-    function buildApplicantFields(containerId, prefix) {
-      document.getElementById(containerId).innerHTML = `
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Grado</label>
-            <input type="text" id="${prefix}-grado" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-bold text-slate-700" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">RUT</label>
-            <input type="text" id="${prefix}-rut" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-mono font-bold text-slate-700" />
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre</label>
-          <input type="text" id="${prefix}-nombre" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-bold text-slate-700" />
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Celular *</label>
-            <input type="tel" id="${prefix}-celular" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Unidad</label>
-            <input type="text" id="${prefix}-unidad" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-bold text-slate-700" />
-          </div>
-        </div>
-      `;
-    }
-
-    function fillApplicantFields(prefix) {
-      const u = state.currentUser;
-      if (!u) return;
-      document.getElementById(`${prefix}-grado`).value = u.grado || '';
-      document.getElementById(`${prefix}-rut`).value = u.rut || '';
-      document.getElementById(`${prefix}-nombre`).value = u.nombre || '';
-      document.getElementById(`${prefix}-celular`).value = u.celular || '';
-      document.getElementById(`${prefix}-unidad`).value = u.unidad || '';
-    }
-
-    function readApplicantFields(prefix) {
-      return {
-        grado: document.getElementById(`${prefix}-grado`).value.trim(),
-        rut: document.getElementById(`${prefix}-rut`).value.trim(),
-        rutClean: cleanRut(document.getElementById(`${prefix}-rut`).value),
-        nombre: document.getElementById(`${prefix}-nombre`).value.trim(),
-        celular: document.getElementById(`${prefix}-celular`).value.trim(),
-        unidad: document.getElementById(`${prefix}-unidad`).value.trim()
-      };
-    }
-
-    // ==================== LOGIN, DOBLE VERIFICACIÓN Y ROLES ====================
-    const loginRutInput = document.getElementById('login-rut');
-    loginRutInput.addEventListener('input', (e) => {
-      e.target.value = formatRut(e.target.value);
-    });
-
-    const nominaRutInput = document.getElementById('nomina-rut');
-    nominaRutInput.addEventListener('input', (e) => {
-      e.target.value = formatRut(e.target.value);
-    });
-
-    window.resetLoginBoxes = function() {
-      state.isAdminMode = false;
-      document.getElementById('login-form').classList.remove('hidden');
-      document.getElementById('email-link-sent-box').classList.add('hidden');
-      document.getElementById('admin-login-form').classList.add('hidden');
-      document.getElementById('admin-verify-box').classList.add('hidden');
-      document.getElementById('login-mode-footer').classList.remove('hidden');
-      document.getElementById('toggle-admin-login-text').textContent = 'Acceso Administración / Encargados';
-      lucide.createIcons();
-    };
-
-    window.toggleAdminLoginMode = function() {
-      state.isAdminMode = !state.isAdminMode;
-      document.getElementById('email-link-sent-box').classList.add('hidden');
-      document.getElementById('admin-verify-box').classList.add('hidden');
-      document.getElementById('login-form').classList.toggle('hidden', state.isAdminMode);
-      document.getElementById('admin-login-form').classList.toggle('hidden', !state.isAdminMode);
-      document.getElementById('toggle-admin-login-text').textContent = state.isAdminMode
-        ? 'Volver al ingreso por RUT'
-        : 'Acceso Administración / Encargados';
-      lucide.createIcons();
-    };
-
-    function checkRateLimit() {
+    function isLockedOut() {
       if (Date.now() < lockoutUntil) {
         const secs = Math.ceil((lockoutUntil - Date.now()) / 1000);
-        showToast(`Demasiados intentos. Espera ${secs}s para reintentar.`, 'error');
-        return false;
+        showToast(`Demasiados intentos. Espera ${secs}s para intentar nuevamente.`, 'error');
+        return true;
       }
-      return true;
+      return false;
     }
 
     function registerFailedAttempt() {
-      failedAttempts++;
+      failedAttempts += 1;
       if (failedAttempts >= 5) {
         lockoutUntil = Date.now() + 30000;
         failedAttempts = 0;
       }
     }
 
-    function enterPortal(user) {
-      failedAttempts = 0;
-      state.currentUser = user;
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('main-app').classList.remove('hidden');
-
-      const hasAdminAccess = isSuperAdmin() || isEncargado();
-      document.getElementById('nav-btn-admin').classList.toggle('hidden', !hasAdminAccess);
-      document.getElementById('nav-admin-label').textContent = isSuperAdmin() ? 'Admin' : 'Gestión';
-
-      attachRealtimeListeners();
-      updateUserHeaderCard();
-      applyUserCommissionVisibility();
-      configureAdminSubtabsForRole();
-
-      // Si es Encargado, abrir directo su panel de Gestión; si no, Inicio
-      window.switchTab(isEncargado() ? 'admin' : 'home');
-      resetInactivityTimer();
-      showToast(`Bienvenido, ${user.grado ? user.grado + ' ' : ''}${user.nombre}`, 'success');
+    function resetInactivityTimer() {
+      if (inactivityTimer) clearTimeout(inactivityTimer);
+      if (!currentUser) return;
+      inactivityTimer = setTimeout(() => {
+        showToast('Sesión cerrada por 30 minutos de inactividad.', 'info');
+        window.logout();
+      }, INACTIVITY_MS);
     }
 
-    // Login Funcionario por RUT (+ Enlace al correo si tiene email registrado)
-    document.getElementById('login-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!checkRateLimit()) return;
+    ['click', 'keydown', 'touchstart'].forEach(evt => {
+      window.addEventListener(evt, () => {
+        if (currentUser) resetInactivityTimer();
+      }, { passive: true });
+    });
 
-      const rawRut = loginRutInput.value.trim();
-      if (!validateRut(rawRut)) return showToast('El RUT ingresado no es válido.', 'error');
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      el.className = `${styles[type] || styles.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-center animate-fade-in pointer-events-auto`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 3600);
+    }
 
-      const rc = cleanRut(rawRut);
-      let user = null;
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const btn = document.getElementById('confirm-ok-btn');
+      btn.onclick = async () => {
+        window.closeModal('confirm-modal');
+        await onConfirm();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
 
+    window.closeModal = function(id) {
+      document.getElementById(id).classList.add('hidden');
+    };
+
+    // ==================== INICIALIZACIÓN DE FIREBASE ====================
+    async function initFirebase() {
       try {
-        if (useLocalFallback) {
-          user = state.nomina.find(u => u.rutClean === rc && u.activo !== false);
-        } else {
-          if (!auth.currentUser) await signInAnonymously(auth);
-          const snap = await getDoc(doc(db, 'nomina_habilitada', rc));
-          if (snap.exists() && snap.data().activo !== false) {
-            user = { id: snap.id, ...snap.data(), rol: 'usuario' };
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        useLocalFallback = false;
+      } catch (err) {
+        console.error('Error inicializando Firebase:', err);
+        useLocalFallback = true;
+      }
+
+      // Revisar si viene regresando desde un enlace de verificación por correo (Funcionario)
+      if (!useLocalFallback && auth && isSignInWithEmailLink(auth, window.location.href)) {
+        try {
+          document.getElementById('loading-label').textContent = 'Verificando enlace de acceso...';
+          const savedEmail = localStorage.getItem('jal_pending_email');
+          const savedRut = localStorage.getItem('jal_pending_rut');
+          if (savedEmail && savedRut) {
+            const cred = await signInWithEmailLink(auth, savedEmail, window.location.href);
+            window.history.replaceState({}, document.title, window.location.pathname);
+            localStorage.removeItem('jal_pending_email');
+            localStorage.removeItem('jal_pending_rut');
+            const snap = await getDoc(doc(db, 'nomina_habilitada', savedRut));
+            if (snap.exists()) {
+              const data = snap.data();
+              await enterPortal({
+                uid: cred.user.uid,
+                rut: data.rut || formatRut(savedRut),
+                rutClean: savedRut,
+                grado: data.grado || '',
+                nombre: data.nombre || 'Funcionario',
+                celular: data.celular || '',
+                unidad: data.unidad || 'JAL CMLR',
+                email: data.email || savedEmail,
+                role: 'user',
+                comisiones: Array.isArray(data.comisiones) ? data.comisiones : []
+              });
+              document.getElementById('loading-screen').classList.add('hidden');
+              return;
+            }
           }
+        } catch (err) {
+          console.error('Error al completar enlace de correo:', err);
+          showToast('El enlace de verificación expiró o ya fue utilizado. Solicita uno nuevo.', 'error');
         }
+      }
+
+      // Mostrar pantalla de login
+      document.getElementById('loading-screen').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // ==================== FORMATEO DE RUT EN INPUTS ====================
+    document.getElementById('login-rut').addEventListener('input', (e) => {
+      e.target.value = formatRut(e.target.value);
+    });
+    document.getElementById('nomina-rut').addEventListener('input', (e) => {
+      e.target.value = formatRut(e.target.value);
+    });
+
+    // ==================== CONTROLES DE PANTALLA LOGIN ====================
+    window.resetLoginBoxes = function() {
+      document.getElementById('email-link-sent-box').classList.add('hidden');
+      document.getElementById('admin-verify-box').classList.add('hidden');
+      document.getElementById('admin-login-form').classList.add('hidden');
+      document.getElementById('login-form').classList.remove('hidden');
+      document.getElementById('login-mode-footer').classList.remove('hidden');
+      document.getElementById('toggle-admin-login-text').textContent = 'Acceso Administración / Encargados';
+    };
+
+    window.toggleAdminLoginMode = function() {
+      const userForm = document.getElementById('login-form');
+      const adminForm = document.getElementById('admin-login-form');
+      const label = document.getElementById('toggle-admin-login-text');
+      document.getElementById('email-link-sent-box').classList.add('hidden');
+      document.getElementById('admin-verify-box').classList.add('hidden');
+
+      if (adminForm.classList.contains('hidden')) {
+        userForm.classList.add('hidden');
+        adminForm.classList.remove('hidden');
+        label.textContent = 'Volver al ingreso por RUT';
+      } else {
+        adminForm.classList.add('hidden');
+        userForm.classList.remove('hidden');
+        label.textContent = 'Acceso Administración / Encargados';
+      }
+      lucide.createIcons();
+    };
+
+    window.toggleAdminPasswordVisibility = function() {
+      const inp = document.getElementById('admin-password');
+      const eye = document.getElementById('admin-pass-eye');
+      const isPass = inp.type === 'password';
+      inp.type = isPass ? 'text' : 'password';
+      eye.setAttribute('data-lucide', isPass ? 'eye-off' : 'eye');
+      lucide.createIcons();
+    };
+
+    window.sendAdminPasswordReset = async function() {
+      const email = document.getElementById('admin-email').value.trim();
+      if (!email || !email.includes('@')) {
+        return showToast('Escribe primero tu correo institucional arriba.', 'info');
+      }
+      if (useLocalFallback || !auth) {
+        return showToast('Requiere conexión con Firebase.', 'error');
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showToast('Te enviamos un correo para crear una nueva contraseña (revisa Spam).', 'success');
       } catch (err) {
         console.error(err);
-        return showToast('No se pudo verificar el RUT. Revisa tu conexión.', 'error');
+        showToast('No se pudo enviar el correo de recuperación.', 'error');
+      }
+    };
+
+    // ==================== LOGIN FUNCIONARIO (RUT + VERIFICACIÓN CORREO) ====================
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isLockedOut()) return;
+
+      const rawRut = document.getElementById('login-rut').value.trim();
+      const rutId = cleanRut(rawRut);
+      if (rutId.length < 7) {
+        return showToast('Ingresa un RUT válido.', 'error');
+      }
+      if (useLocalFallback || !auth || !db) {
+        return showToast('Sin conexión con el servidor Firebase.', 'error');
       }
 
-      if (!user) {
-        registerFailedAttempt();
-        return showToast('RUT no habilitado en nómina. Consulta a administración.', 'error');
-      }
+      const btn = document.getElementById('login-submit-btn');
+      btn.disabled = true;
 
-      // Si tiene correo registrado en nómina y estamos en Firebase, exigir verificación por correo (2FA gratis)
-      if (!useLocalFallback && user.email && user.email.includes('@')) {
-        try {
+      try {
+        if (!auth.currentUser) {
+          await signInAnonymously(auth);
+        }
+        const snap = await getDoc(doc(db, 'nomina_habilitada', rutId));
+        if (!snap.exists()) {
+          registerFailedAttempt();
+          showToast('RUT no habilitado en la nómina JAL CMLR.', 'error');
+          btn.disabled = false;
+          return;
+        }
+
+        const data = snap.data();
+        const userEmail = (data.email || '').trim().toLowerCase();
+
+        // Si el funcionario tiene correo registrado, exigir doble verificación vía enlace único
+        if (userEmail && userEmail.includes('@')) {
           const actionCodeSettings = {
             url: window.location.origin + window.location.pathname,
             handleCodeInApp: true
           };
-          await sendSignInLinkToEmail(auth, user.email.trim(), actionCodeSettings);
-          localStorage.setItem('jal_pending_email', user.email.trim());
-          localStorage.setItem('jal_pending_rut', rc);
+          await sendSignInLinkToEmail(auth, userEmail, actionCodeSettings);
+          localStorage.setItem('jal_pending_email', userEmail);
+          localStorage.setItem('jal_pending_rut', rutId);
 
-          document.getElementById('masked-user-email').textContent = maskEmail(user.email.trim());
+          document.getElementById('masked-user-email').textContent = maskEmail(userEmail);
           document.getElementById('login-form').classList.add('hidden');
           document.getElementById('login-mode-footer').classList.add('hidden');
           document.getElementById('email-link-sent-box').classList.remove('hidden');
           lucide.createIcons();
+          btn.disabled = false;
           return;
-        } catch (linkErr) {
-          console.error('Error enviando enlace al correo:', linkErr);
-          return showToast('No se pudo enviar el correo de verificación. Revisa que "Vínculo de correo" esté activo en Firebase.', 'error');
         }
-      }
 
-      enterPortal(user);
+        // Ingreso directo si el funcionario aún no tiene correo configurado
+        await enterPortal({
+          uid: auth.currentUser.uid,
+          rut: data.rut || formatRut(rutId),
+          rutClean: rutId,
+          grado: data.grado || '',
+          nombre: data.nombre || 'Funcionario',
+          celular: data.celular || '',
+          unidad: data.unidad || 'JAL CMLR',
+          email: '',
+          role: 'user',
+          comisiones: Array.isArray(data.comisiones) ? data.comisiones : []
+        });
+      } catch (err) {
+        console.error('Error login funcionario:', err);
+        const fullErr = `${err.code || ''} ${err.message || ''}`.toLowerCase();
+        if (fullErr.includes('referer') || fullErr.includes('referrer') || fullErr.includes('blocked')) {
+          showToast('Dominio bloqueado por Google Cloud. Revisa las restricciones de la API Key.', 'error');
+        } else {
+          showToast(`No se pudo verificar el RUT (${err.code || 'error'}).`, 'error');
+        }
+      } finally {
+        btn.disabled = false;
+      }
     });
 
-    // Login Super Admin / Encargados por Correo + Contraseña + Verificación de Correo
-    async function finalizeStaffLogin(fbUser) {
-      const emailLower = (fbUser.email || '').toLowerCase();
-
-      // Exigir correo verificado (Doble Verificación gratuita de Firebase)
-      if (!fbUser.emailVerified) {
-        try {
-          await sendEmailVerification(fbUser);
-        } catch (_) {}
-        document.getElementById('admin-verify-email').textContent = emailLower;
-        document.getElementById('admin-login-form').classList.add('hidden');
-        document.getElementById('login-mode-footer').classList.add('hidden');
-        document.getElementById('admin-verify-box').classList.remove('hidden');
-        lucide.createIcons();
-        return;
-      }
-
-      // 1. Verificar si es el Super Administrador único
-      if (emailLower === SUPER_ADMIN_EMAIL.toLowerCase()) {
-        enterPortal({
-          id: fbUser.uid,
-          rut: 'SUPER ADMIN',
-          rutClean: 'ADMIN',
-          grado: 'ADMIN',
-          nombre: 'Administrador JAL',
-          celular: '',
-          unidad: 'JAL CMLR',
-          rol: 'superadmin',
-          comisiones: [...ALL_COMISION_IDS],
-          managedComisiones: [...ALL_COMISION_IDS],
-          activo: true
-        });
-        return;
-      }
-
-      // 2. Verificar si es Encargado de Comisión en Firestore
-      try {
-        const encSnap = await getDoc(doc(db, 'encargados', emailLower));
-        if (encSnap.exists() && encSnap.data().activo !== false) {
-          const data = encSnap.data();
-          const managed = data.comisiones || [];
-          enterPortal({
-            id: fbUser.uid,
-            rut: 'ENCARGADO',
-            rutClean: emailLower,
-            grado: 'ENC',
-            nombre: data.nombre || emailLower.split('@')[0],
-            celular: '',
-            unidad: 'Comisión JAL CMLR',
-            rol: 'encargado',
-            comisiones: [...ALL_COMISION_IDS],
-            managedComisiones: managed,
-            activo: true
-          });
-          return;
-        }
-      } catch (err) {
-        console.error(err);
-      }
-
-      await signOut(auth);
-      await signInAnonymously(auth);
-      showToast('Esta cuenta no tiene permisos de Administrador ni Encargado.', 'error');
-    }
-
+    // ==================== LOGIN ADMINISTRACIÓN Y ENCARGADOS ====================
     document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!checkRateLimit()) return;
+      if (isLockedOut()) return;
 
-      const email = document.getElementById('admin-email').value.trim();
+      const email = document.getElementById('admin-email').value.trim().toLowerCase();
       const password = document.getElementById('admin-password').value;
 
-      if (useLocalFallback) {
+      if (useLocalFallback || !auth) {
         return showToast('El acceso administrativo requiere conexión con Firebase.', 'error');
       }
 
@@ -1437,333 +1199,537 @@
         await finalizeStaffLogin(cred.user);
       } catch (err) {
         console.error('Error login admin:', err.code, err.message);
-        if (err.code && err.code.includes('referer')) {
+        const fullErr = `${err.code || ''} ${err.message || ''}`.toLowerCase();
+        if (fullErr.includes('referer') || fullErr.includes('referrer') || fullErr.includes('blocked')) {
           showToast('Dominio bloqueado por Google Cloud. Revisa las restricciones de la API Key.', 'error');
+        } else if (err.code === 'auth/too-many-requests') {
+          showToast('Cuenta bloqueada temporalmente por varios intentos. Espera unos minutos o restablece tu contraseña.', 'error');
         } else if (err.code === 'auth/network-request-failed') {
           showToast('Sin conexión a internet o Firebase bloqueado por la red.', 'error');
-        } else {
+        } else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
           registerFailedAttempt();
-          showToast('Correo o contraseña incorrectos.', 'error');
+          showToast('Correo o contraseña incorrectos. Verifica sin autocompletar.', 'error');
+        } else {
+          showToast(`Error de acceso: ${err.code || 'desconocido'}`, 'error');
         }
       }
     });
 
+    async function finalizeStaffLogin(fbUser) {
+      const email = (fbUser.email || '').toLowerCase();
+
+      // Exigir verificación de correo (Doble verificación gratuita de Firebase)
+      if (!fbUser.emailVerified) {
+        try {
+          await sendEmailVerification(fbUser);
+        } catch (err) {
+          console.warn('Aviso envío verificación:', err.code);
+        }
+        document.getElementById('admin-verify-email').textContent = email;
+        document.getElementById('admin-login-form').classList.add('hidden');
+        document.getElementById('login-mode-footer').classList.add('hidden');
+        document.getElementById('admin-verify-box').classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      // 1. Verificar si es Super Administrador
+      if (email === SUPER_ADMIN_EMAIL) {
+        await enterPortal({
+          uid: fbUser.uid,
+          rut: 'SUPER-ADMIN',
+          rutClean: 'SUPERADMIN',
+          grado: 'ADMIN',
+          nombre: 'Administrador JAL CMLR',
+          celular: '',
+          unidad: 'JAL CMLR',
+          email,
+          role: 'superadmin',
+          comisiones: [...ALL_COMISION_IDS]
+        });
+        return;
+      }
+
+      // 2. Verificar si es Encargado de Comisión activo
+      const encSnap = await getDoc(doc(db, 'encargados', email));
+      if (!encSnap.exists() || encSnap.data().activo === false) {
+        await signOut(auth);
+        showToast('Tu cuenta no tiene permisos de Encargado activos.', 'error');
+        return;
+      }
+
+      const enc = encSnap.data();
+      const comisiones = Array.isArray(enc.comisiones) ? enc.comisiones : [];
+      await enterPortal({
+        uid: fbUser.uid,
+        rut: 'ENCARGADO',
+        rutClean: email,
+        grado: 'ENC',
+        nombre: enc.nombre || email,
+        celular: '',
+        unidad: 'Encargado de Comisión',
+        email,
+        role: 'encargado',
+        comisiones
+      });
+    }
+
     window.checkAdminEmailVerified = async function() {
-      if (!auth?.currentUser) return;
-      await auth.currentUser.reload();
-      if (auth.currentUser.emailVerified) {
-        await finalizeStaffLogin(auth.currentUser);
-      } else {
-        showToast('Aún no aparece verificado. Haz clic en el enlace que llegó a tu correo.', 'info');
+      if (!auth || !auth.currentUser) return window.resetLoginBoxes();
+      try {
+        await auth.currentUser.reload();
+        if (auth.currentUser.emailVerified) {
+          await auth.currentUser.getIdToken(true);
+          await finalizeStaffLogin(auth.currentUser);
+        } else {
+          showToast('Aún no aparece verificado. Revisa tu correo (y carpeta Spam) y haz clic en el enlace.', 'info');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Error al comprobar la verificación.', 'error');
       }
     };
 
     window.resendAdminVerification = async function() {
-      if (!auth?.currentUser) return;
+      if (!auth || !auth.currentUser) return;
       try {
         await sendEmailVerification(auth.currentUser);
-        showToast('Correo de verificación reenviado. Revisa tu bandeja o Spam.', 'success');
+        showToast('Correo de verificación reenviado.', 'success');
       } catch (err) {
-        showToast('Espera un minuto antes de reenviar el correo.', 'error');
+        showToast('Espera un minuto antes de volver a solicitar el correo.', 'info');
       }
     };
 
-    window.logout = async function() {
-      clearRealtimeListeners();
-      if (inactivityTimer) clearTimeout(inactivityTimer);
-      state.currentUser = null;
-      state.nomina = [];
-      state.encargados = [];
-      state.spaceBookings = [];
-      state.serviceBookings = [];
-      state.ranchoBookings = [];
+    // ==================== INGRESO AL PORTAL Y SUSCRIPCIONES EN VIVO ====================
+    async function enterPortal(userObj) {
+      currentUser = userObj;
+      failedAttempts = 0;
+      resetInactivityTimer();
 
-      if (auth && !useLocalFallback) {
-        try {
-          await signOut(auth);
-          await signInAnonymously(auth);
-        } catch (_) {}
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('main-app').classList.remove('hidden');
+
+      // Actualizar cabecera
+      document.getElementById('header-user-name').textContent =
+        `${currentUser.grado ? currentUser.grado + ' ' : ''}${currentUser.nombre}`;
+      document.getElementById('header-user-meta').textContent =
+        currentUser.role === 'superadmin'
+          ? 'Super Administrador • Control Total'
+          : currentUser.role === 'encargado'
+            ? `Encargado • ${currentUser.email}`
+            : `${currentUser.unidad} • ${currentUser.rut}`;
+
+      // Mostrar u ocultar botón Admin en barra inferior
+      const navAdmin = document.getElementById('nav-btn-admin');
+      if (currentUser.role === 'superadmin' || currentUser.role === 'encargado') {
+        navAdmin.classList.remove('hidden');
+        document.getElementById('nav-admin-label').textContent =
+          currentUser.role === 'superadmin' ? 'Admin' : 'Gestión';
+      } else {
+        navAdmin.classList.add('hidden');
       }
 
-      document.getElementById('main-app').classList.add('hidden');
-      document.getElementById('login-screen').classList.remove('hidden');
-      document.getElementById('login-form').reset();
-      document.getElementById('admin-login-form').reset();
-      window.resetLoginBoxes();
-    };
+      // Configurar visibilidad de tarjetas de comisiones en Inicio
+      applyHomePermissions();
+      configureAdminSubtabs();
+      startRealtimeListeners();
 
-    function updateUserHeaderCard() {
-      const u = state.currentUser;
-      if (!u) return;
-      document.getElementById('header-user-name').textContent = `${u.grado ? u.grado + ' ' : ''}${u.nombre}`;
-      document.getElementById('header-user-meta').textContent = `${u.unidad || 'JAL CMLR'} • ${u.rut}`;
-    }
-
-    function applyUserCommissionVisibility() {
-      const u = state.currentUser;
-      if (!u) return;
-      const allowed = (isSuperAdmin() || isEncargado()) ? ALL_COMISION_IDS : (u.comisiones || []);
-      let visibleCount = 0;
-
-      document.querySelectorAll('.comision-card').forEach(btn => {
-        const cid = btn.getAttribute('data-comision');
-        const show = allowed.includes(cid);
-        btn.classList.toggle('hidden', !show);
-        if (show) visibleCount++;
-      });
-
-      document.getElementById('section-espacios').classList.toggle('hidden', !SPACE_IDS.some(id => allowed.includes(id)));
-      document.getElementById('section-servicios').classList.toggle('hidden', !SERVICE_IDS.some(id => allowed.includes(id)));
-      document.getElementById('section-rancho').classList.toggle('hidden', !allowed.includes('rancho'));
-      document.getElementById('no-comisiones-msg').classList.toggle('hidden', visibleCount > 0);
-    }
-
-    function configureAdminSubtabsForRole() {
-      const managed = getManagedComisiones();
-      const canRancho = isSuperAdmin() || managed.includes('rancho');
-      const canSpaces = isSuperAdmin() || SPACE_IDS.some(id => managed.includes(id));
-      const canServices = isSuperAdmin() || SERVICE_IDS.some(id => managed.includes(id));
-      const superA = isSuperAdmin();
-
-      document.getElementById('admin-panel-title').textContent = superA ? 'Panel Super Administrador' : 'Panel Encargado de Comisión';
-      document.getElementById('admin-role-badge').textContent = superA ? 'Super Admin' : 'Encargado';
-
-      document.getElementById('admin-tab-rancho').classList.toggle('hidden', !canRancho);
-      document.getElementById('admin-tab-espacios').classList.toggle('hidden', !canSpaces);
-      document.getElementById('admin-tab-servicios').classList.toggle('hidden', !canServices);
-      document.getElementById('admin-tab-nomina').classList.toggle('hidden', !superA);
-      document.getElementById('admin-tab-encargados').classList.toggle('hidden', !superA);
-
-      // Elegir la primera pestaña disponible por defecto
-      if (canRancho) state.adminSubtab = 'rancho';
-      else if (canSpaces) state.adminSubtab = 'espacios';
-      else if (canServices) state.adminSubtab = 'servicios';
-      else if (superA) state.adminSubtab = 'nomina';
-    }
-
-    // ==================== NAVEGACIÓN ====================
-    const ALL_VIEWS = ['view-home', 'view-space', 'view-service', 'view-rancho', 'view-bookings', 'view-admin'];
-
-    function showOnlyView(viewId) {
-      ALL_VIEWS.forEach(id => document.getElementById(id).classList.toggle('hidden', id !== viewId));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // Abrir pestaña inicial
+      if (currentUser.role === 'encargado') {
+        window.switchTab('admin');
+      } else {
+        window.switchTab('home');
+      }
       lucide.createIcons();
     }
 
-    window.switchTab = function(tab) {
-      state.activeTab = tab;
-      ['home', 'bookings', 'admin'].forEach(t => {
-        const btn = document.getElementById(`nav-btn-${t}`);
-        if (!btn) return;
-        btn.classList.toggle('text-slate-900', t === tab);
-        btn.classList.toggle('font-bold', t === tab);
-        btn.classList.toggle('text-slate-400', t !== tab);
+    function applyHomePermissions() {
+      const allowed = new Set(currentUser.comisiones || []);
+      let visibleCount = 0;
+
+      document.querySelectorAll('.comision-card').forEach(card => {
+        const id = card.getAttribute('data-comision');
+        if (currentUser.role === 'superadmin' || allowed.has(id)) {
+          card.classList.remove('hidden');
+          visibleCount += 1;
+        } else {
+          card.classList.add('hidden');
+        }
       });
 
-      if (tab === 'home') {
-        showOnlyView('view-home');
-        applyUserCommissionVisibility();
-      } else if (tab === 'bookings') {
-        showOnlyView('view-bookings');
-        renderMyBookings();
-      } else if (tab === 'admin' && (isSuperAdmin() || isEncargado())) {
-        showOnlyView('view-admin');
-        window.switchAdminSubtab(state.adminSubtab || 'rancho');
-      }
-    };
+      const hasEspacios = currentUser.role === 'superadmin' ||
+        ['quincho_1', 'quincho_2', 'quincho_3', 'club_martes'].some(id => allowed.has(id));
+      const hasServicios = currentUser.role === 'superadmin' ||
+        ['futbol', 'tenis', 'peluqueria', 'sastreria'].some(id => allowed.has(id));
+      const hasRancho = currentUser.role === 'superadmin' || allowed.has('rancho');
 
-    function refreshActiveView() {
-      if (!state.currentUser) return;
-      if (!document.getElementById('view-space').classList.contains('hidden')) renderCalendar();
-      if (!document.getElementById('view-service').classList.contains('hidden')) window.renderServiceSlots();
-      if (!document.getElementById('view-rancho').classList.contains('hidden')) window.refreshRanchoView();
-      if (!document.getElementById('view-bookings').classList.contains('hidden')) renderMyBookings();
-      if (!document.getElementById('view-admin').classList.contains('hidden')) {
-        if (canManageComision('rancho')) window.renderAdminRancho();
-        renderAdminSpaces();
-        window.renderAdminServices();
-        if (isSuperAdmin()) {
-          window.renderAdminNomina();
-          renderAdminEncargados();
+      document.getElementById('section-espacios').classList.toggle('hidden', !hasEspacios);
+      document.getElementById('section-servicios').classList.toggle('hidden', !hasServicios);
+      document.getElementById('section-rancho').classList.toggle('hidden', !hasRancho);
+      document.getElementById('no-comisiones-msg').classList.toggle('hidden', visibleCount > 0);
+    }
+
+    function startRealtimeListeners() {
+      stopRealtimeListeners();
+      if (useLocalFallback || !db) return;
+
+      // 1. Menú del Rancho
+      unsubscribers.push(onSnapshot(doc(db, 'configuracion', 'rancho_menu'), (snap) => {
+        weeklyMenu = snap.exists() ? { ...DEFAULT_MENU, ...snap.data() } : { ...DEFAULT_MENU };
+        if (!document.getElementById('view-rancho').classList.contains('hidden')) {
+          window.refreshRanchoView();
         }
+      }));
+
+      // 2. Solicitudes de Espacios
+      unsubscribers.push(onSnapshot(collection(db, 'solicitudes_espacios'), (snap) => {
+        spaceBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (!document.getElementById('view-space').classList.contains('hidden')) renderCalendar();
+        if (!document.getElementById('view-bookings').classList.contains('hidden')) renderMyBookings();
+        if (!document.getElementById('view-admin').classList.contains('hidden') && activeAdminSubtab === 'espacios') {
+          renderAdminSpaces();
+        }
+      }));
+
+      // 3. Reservas de Servicios / Deportes
+      unsubscribers.push(onSnapshot(collection(db, 'reservas_servicios'), (snap) => {
+        serviceBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (!document.getElementById('view-service').classList.contains('hidden')) window.renderServiceSlots();
+        if (!document.getElementById('view-bookings').classList.contains('hidden')) renderMyBookings();
+        if (!document.getElementById('view-admin').classList.contains('hidden') && activeAdminSubtab === 'servicios') {
+          window.renderAdminServices();
+        }
+      }));
+
+      // 4. Rancho / Almuerzos
+      unsubscribers.push(onSnapshot(collection(db, 'rancho_almuerzos'), (snap) => {
+        ranchoBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (!document.getElementById('view-rancho').classList.contains('hidden')) window.refreshRanchoView();
+        if (!document.getElementById('view-bookings').classList.contains('hidden')) renderMyBookings();
+        if (!document.getElementById('view-admin').classList.contains('hidden') && activeAdminSubtab === 'rancho') {
+          window.renderAdminRancho();
+        }
+      }));
+
+      // 5. Nómina y Encargados (Solo Super Admin tiene permiso list en Firestore)
+      if (currentUser.role === 'superadmin') {
+        unsubscribers.push(onSnapshot(collection(db, 'nomina_habilitada'), (snap) => {
+          nominaList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (!document.getElementById('view-admin').classList.contains('hidden') && activeAdminSubtab === 'nomina') {
+            window.renderAdminNomina();
+          }
+        }));
+
+        unsubscribers.push(onSnapshot(collection(db, 'encargados'), (snap) => {
+          encargadosList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (!document.getElementById('view-admin').classList.contains('hidden') && activeAdminSubtab === 'encargados') {
+            renderAdminEncargados();
+          }
+        }));
       }
     }
 
-    // ==================== MÓDULO ESPACIOS ====================
+    function stopRealtimeListeners() {
+      unsubscribers.forEach(fn => { try { fn(); } catch (_) {} });
+      unsubscribers = [];
+    }
+
+    window.logout = async function() {
+      stopRealtimeListeners();
+      if (inactivityTimer) clearTimeout(inactivityTimer);
+      currentUser = null;
+      try {
+        if (auth) await signOut(auth);
+      } catch (_) {}
+      document.getElementById('main-app').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-rut').value = '';
+      document.getElementById('admin-password').value = '';
+      window.resetLoginBoxes();
+      lucide.createIcons();
+    };
+
+    // ==================== NAVEGACIÓN PRINCIPAL ====================
+    function hideAllViews() {
+      ['view-home', 'view-space', 'view-service', 'view-rancho', 'view-bookings', 'view-admin'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    window.switchTab = function(tab) {
+      hideAllViews();
+      ['home', 'bookings', 'admin'].forEach(t => {
+        const btn = document.getElementById(`nav-btn-${t}`);
+        if (!btn) return;
+        if (t === tab) {
+          btn.classList.remove('text-slate-400', 'font-semibold');
+          btn.classList.add('text-slate-900', 'font-bold');
+        } else {
+          btn.classList.remove('text-slate-900', 'font-bold');
+          btn.classList.add('text-slate-400', 'font-semibold');
+        }
+      });
+
+      if (tab === 'home') {
+        document.getElementById('view-home').classList.remove('hidden');
+      } else if (tab === 'bookings') {
+        document.getElementById('view-bookings').classList.remove('hidden');
+        renderMyBookings();
+      } else if (tab === 'admin') {
+        if (currentUser.role !== 'superadmin' && currentUser.role !== 'encargado') {
+          return window.switchTab('home');
+        }
+        document.getElementById('view-admin').classList.remove('hidden');
+        window.switchAdminSubtab(activeAdminSubtab);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    };
+
+    // ==================== CAMPOS REUTILIZABLES DEL SOLICITANTE ====================
+    function renderApplicantFields(containerId, prefix) {
+      const container = document.getElementById(containerId);
+      const gradoOpts = GRADOS.map(g =>
+        `<option value="${escapeHtml(g)}" ${currentUser.grado === g ? 'selected' : ''}>${escapeHtml(g)}</option>`
+      ).join('');
+      const unidadOpts = UNIDADES.map(u =>
+        `<option value="${escapeHtml(u)}" ${currentUser.unidad === u ? 'selected' : ''}>${escapeHtml(u)}</option>`
+      ).join('');
+
+      container.innerHTML = `
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Grado *</label>
+            <select id="${prefix}-grado" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">${gradoOpts}</select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Unidad *</label>
+            <select id="${prefix}-unidad" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">${unidadOpts}</select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre *</label>
+            <input type="text" id="${prefix}-nombre" required value="${escapeHtml(currentUser.nombre)}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Celular *</label>
+            <input type="tel" id="${prefix}-celular" required value="${escapeHtml(currentUser.celular)}" placeholder="+56 9..." class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== MÓDULO ESPACIOS (QUINCHOS Y CLUB MARTES) ====================
     window.openSpaceModule = function(spaceId) {
-      state.activeSpaceId = spaceId;
-      state.selectedSpaceDate = null;
-      state.calendarDate = new Date();
-      document.getElementById('space-title').textContent = SPACES[spaceId].name;
-      document.getElementById('space-subtitle').textContent = SPACES[spaceId].subtitle;
+      const info = getComisionInfo(spaceId);
+      activeSpaceId = spaceId;
+      selectedSpaceDate = null;
+      calendarYear = new Date().getFullYear();
+      calendarMonth = new Date().getMonth();
+
+      document.getElementById('space-title').textContent = info.label;
+      document.getElementById('space-subtitle').textContent = info.subtitle || 'Selecciona una fecha disponible';
       document.getElementById('space-booking-form').classList.add('hidden');
-      fillApplicantFields('sp');
-      showOnlyView('view-space');
+      document.getElementById('space-booking-form').reset();
+      renderApplicantFields('sp-applicant-fields', 'sp');
+
+      hideAllViews();
+      document.getElementById('view-space').classList.remove('hidden');
       renderCalendar();
+      lucide.createIcons();
     };
 
     window.changeCalendarMonth = function(delta) {
-      state.calendarDate.setMonth(state.calendarDate.getMonth() + delta);
+      calendarMonth += delta;
+      if (calendarMonth > 11) { calendarMonth = 0; calendarYear += 1; }
+      if (calendarMonth < 0) { calendarMonth = 11; calendarYear -= 1; }
       renderCalendar();
     };
 
     function renderCalendar() {
-      const y = state.calendarDate.getFullYear();
-      const m = state.calendarDate.getMonth();
-      document.getElementById('calendar-month-label').textContent = new Date(y, m, 1).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
+      const label = new Date(calendarYear, calendarMonth, 1).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
+      document.getElementById('calendar-month-label').textContent = label;
 
-      const firstDay = new Date(y, m, 1).getDay();
-      const offset = firstDay === 0 ? 6 : firstDay - 1;
-      const daysInMonth = new Date(y, m + 1, 0).getDate();
-      const todayStr = addDaysStr(0);
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
 
-      let html = '';
-      for (let i = 0; i < offset; i++) html += '<div></div>';
+      const firstDay = new Date(calendarYear, calendarMonth, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7; // Lunes = 0
+      const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+      const todayISO = getTodayISO();
 
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const existing = state.spaceBookings.find(b => b.espacioId === state.activeSpaceId && b.fecha === dateStr && b.estado !== 'rechazado');
-        const isPast = dateStr < todayStr;
-        const isSelected = state.selectedSpaceDate === dateStr;
-
-        let cls = 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
-        let disabled = false;
-
-        if (isPast) {
-          cls = 'bg-slate-100 text-slate-300 border-transparent cursor-not-allowed';
-          disabled = true;
-        } else if (existing?.estado === 'aprobado') {
-          cls = 'bg-rose-100 text-rose-700 border-rose-200 cursor-not-allowed';
-          disabled = true;
-        } else if (existing?.estado === 'pendiente') {
-          cls = 'bg-amber-100 text-amber-800 border-amber-300 cursor-not-allowed';
-          disabled = true;
-        }
-        if (isSelected) cls = 'bg-slate-900 text-white border-slate-900 shadow-md';
-
-        html += `<button type="button" ${disabled ? 'disabled' : `onclick="selectSpaceDate('${dateStr}')"`} class="h-10 rounded-xl border text-xs font-bold transition ${cls}">${day}</button>`;
+      for (let i = 0; i < startOffset; i++) {
+        grid.appendChild(document.createElement('div'));
       }
 
-      document.getElementById('calendar-grid').innerHTML = html;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const existing = spaceBookings.find(b => b.espacioId === activeSpaceId && b.fecha === iso && b.estado !== 'rechazada');
+        const isPast = iso < todayISO;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = day;
+
+        let cls = 'h-9 rounded-xl text-xs font-bold transition flex items-center justify-center ';
+        if (isPast) {
+          cls += 'bg-slate-100 text-slate-300 cursor-not-allowed';
+          btn.disabled = true;
+        } else if (existing && existing.estado === 'aprobada') {
+          cls += 'bg-rose-100 text-rose-700 border border-rose-200 cursor-not-allowed';
+          btn.disabled = true;
+        } else if (existing && existing.estado === 'pendiente') {
+          cls += 'bg-amber-100 text-amber-800 border border-amber-300 cursor-not-allowed';
+          btn.disabled = true;
+        } else if (selectedSpaceDate === iso) {
+          cls += 'bg-slate-900 text-white shadow-md scale-105';
+        } else {
+          cls += 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100';
+        }
+
+        btn.className = cls;
+        if (!btn.disabled) {
+          btn.onclick = () => {
+            selectedSpaceDate = iso;
+            document.getElementById('space-selected-date-label').textContent = formatReadableDate(iso);
+            document.getElementById('space-booking-form').classList.remove('hidden');
+            renderCalendar();
+          };
+        }
+        grid.appendChild(btn);
+      }
     }
 
-    window.selectSpaceDate = function(dateStr) {
-      state.selectedSpaceDate = dateStr;
-      document.getElementById('space-selected-date-label').textContent = formatDateHuman(dateStr);
-      document.getElementById('space-booking-form').classList.remove('hidden');
-      renderCalendar();
-    };
-
-    document.getElementById('space-booking-form').addEventListener('submit', (e) => {
+    document.getElementById('space-booking-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!state.selectedSpaceDate) return showToast('Selecciona una fecha.', 'error');
+      if (!selectedSpaceDate || !activeSpaceId) return showToast('Selecciona una fecha.', 'error');
 
-      const applicant = readApplicantFields('sp');
       const fileInput = document.getElementById('space-guest-file');
       const file = fileInput.files[0];
-      if (!file) return showToast('Debes adjuntar obligatoriamente la Lista de Invitados.', 'error');
+      if (!file) return showToast('Debes adjuntar la lista de invitados.', 'error');
+      if (file.size > 700 * 1024) return showToast('El archivo supera el máximo de 700 KB.', 'error');
 
       const allowedExt = /\.(pdf|xlsx|xls|csv|doc|docx|png|jpg|jpeg)$/i;
-      if (!allowedExt.test(file.name)) return showToast('Formato de archivo no permitido.', 'error');
-      if (file.size > 700 * 1024) return showToast('El archivo supera los 700 KB. Comprímelo o usa PDF/CSV liviano.', 'error');
+      if (!allowedExt.test(file.name)) {
+        return showToast('Tipo de archivo no permitido.', 'error');
+      }
 
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const payload = {
-          uid: auth?.currentUser?.uid || 'local',
-          espacioId: state.activeSpaceId,
-          espacioNombre: SPACES[state.activeSpaceId].name,
-          fecha: state.selectedSpaceDate,
-          ...applicant,
-          motivo: document.getElementById('space-motive').value.trim(),
-          asistentes: parseInt(document.getElementById('space-guests-count').value, 10) || 1,
-          listaInvitadosNombre: file.name,
-          listaInvitadosData: reader.result,
-          estado: 'pendiente',
-          createdAt: Date.now()
-        };
+      const fileDataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
 
-        try {
-          if (useLocalFallback) {
-            state.spaceBookings.push({ id: 'sp_' + Date.now(), ...payload });
-            saveLocal();
-          } else {
-            await addDoc(collection(db, 'solicitudes_espacios'), payload);
-          }
-          document.getElementById('space-booking-form').reset();
-          showToast('Solicitud enviada a revisión.', 'success');
-          window.switchTab('bookings');
-        } catch (err) {
-          console.error(err);
-          showToast('No se pudo enviar la solicitud.', 'error');
-        }
+      const info = getComisionInfo(activeSpaceId);
+      const payload = {
+        espacioId: activeSpaceId,
+        espacioNombre: info.label,
+        fecha: selectedSpaceDate,
+        grado: document.getElementById('sp-grado').value,
+        unidad: document.getElementById('sp-unidad').value,
+        nombre: document.getElementById('sp-nombre').value.trim(),
+        celular: document.getElementById('sp-celular').value.trim(),
+        rut: currentUser.rut,
+        motivo: document.getElementById('space-motive').value.trim(),
+        asistentes: Number(document.getElementById('space-guests-count').value) || 1,
+        archivoNombre: file.name,
+        archivoData: fileDataUrl,
+        estado: 'pendiente',
+        uid: auth.currentUser.uid,
+        creadoEn: serverTimestamp()
       };
-      reader.readAsDataURL(file);
+
+      try {
+        await addDoc(collection(db, 'solicitudes_espacios'), payload);
+        showToast('Solicitud enviada a revisión correctamente.', 'success');
+        selectedSpaceDate = null;
+        document.getElementById('space-booking-form').classList.add('hidden');
+        document.getElementById('space-booking-form').reset();
+        window.switchTab('bookings');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al enviar la solicitud.', 'error');
+      }
     });
 
     // ==================== MÓDULO SERVICIOS / DEPORTES ====================
     window.openServiceModule = function(serviceId) {
-      state.activeServiceId = serviceId;
-      state.selectedServiceSlot = null;
+      const info = getComisionInfo(serviceId);
+      activeServiceId = serviceId;
+      selectedServiceSlot = null;
+
+      document.getElementById('service-title').textContent = info.label;
       const dateInput = document.getElementById('service-date-input');
-      dateInput.min = addDaysStr(0);
-      dateInput.value = addDaysStr(0);
-      document.getElementById('service-title').textContent = SERVICES[serviceId].name;
+      dateInput.min = getTodayISO();
+      dateInput.value = getTodayISO();
       document.getElementById('service-booking-form').classList.add('hidden');
-      fillApplicantFields('sv');
-      showOnlyView('view-service');
+      renderApplicantFields('sv-applicant-fields', 'sv');
+
+      hideAllViews();
+      document.getElementById('view-service').classList.remove('hidden');
       window.renderServiceSlots();
+      lucide.createIcons();
     };
 
     window.renderServiceSlots = function() {
-      const dateStr = document.getElementById('service-date-input').value;
-      state.selectedServiceDate = dateStr;
-      const slots = SERVICES[state.activeServiceId]?.slots || [];
+      const dateVal = document.getElementById('service-date-input').value;
+      const info = getComisionInfo(activeServiceId);
+      const grid = document.getElementById('service-slots-grid');
+      grid.innerHTML = '';
+      selectedServiceSlot = null;
+      document.getElementById('service-booking-form').classList.add('hidden');
 
-      document.getElementById('service-slots-grid').innerHTML = slots.map(slot => {
-        const taken = state.serviceBookings.some(b => b.serviceId === state.activeServiceId && b.fecha === dateStr && b.bloque === slot);
-        const selected = state.selectedServiceSlot === slot;
-        let cls = 'bg-white border-slate-200 text-slate-800 hover:border-slate-900';
-        if (taken) cls = 'bg-rose-50 border-rose-200 text-rose-400 line-through cursor-not-allowed';
-        else if (selected) cls = 'bg-slate-900 border-slate-900 text-white shadow';
+      (info.slots || []).forEach(slot => {
+        const occupied = serviceBookings.some(b => b.serviceId === activeServiceId && b.fecha === dateVal && b.hora === slot);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = slot;
+        btn.disabled = occupied;
 
-        return `<button type="button" ${taken ? 'disabled' : `onclick="selectServiceSlot('${slot}')"`} class="py-2.5 rounded-xl border text-xs font-bold transition ${cls}">${slot}</button>`;
-      }).join('');
-    };
+        btn.className = occupied
+          ? 'py-2.5 rounded-xl bg-rose-50 text-rose-400 border border-rose-100 text-xs font-bold line-through cursor-not-allowed'
+          : 'py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-slate-900 hover:text-white text-xs font-bold transition';
 
-    window.selectServiceSlot = function(slot) {
-      state.selectedServiceSlot = slot;
-      document.getElementById('service-selected-slot-label').textContent = `${formatDateHuman(state.selectedServiceDate)} • ${slot}`;
-      document.getElementById('service-booking-form').classList.remove('hidden');
-      window.renderServiceSlots();
+        if (!occupied) {
+          btn.onclick = () => {
+            selectedServiceSlot = slot;
+            document.querySelectorAll('#service-slots-grid button').forEach(b => {
+              if (!b.disabled) b.className = 'py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold transition';
+            });
+            btn.className = 'py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-md';
+            document.getElementById('service-selected-slot-label').textContent = `${dateVal} • ${slot} hrs`;
+            document.getElementById('service-booking-form').classList.remove('hidden');
+          };
+        }
+        grid.appendChild(btn);
+      });
     };
 
     document.getElementById('service-booking-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!state.selectedServiceDate || !state.selectedServiceSlot) return;
+      const fecha = document.getElementById('service-date-input').value;
+      if (!fecha || !selectedServiceSlot) return showToast('Selecciona fecha y horario.', 'error');
 
-      const applicant = readApplicantFields('sv');
-      const payload = {
-        uid: auth?.currentUser?.uid || 'local',
-        serviceId: state.activeServiceId,
-        serviceNombre: SERVICES[state.activeServiceId].name,
-        fecha: state.selectedServiceDate,
-        bloque: state.selectedServiceSlot,
-        ...applicant,
-        nota: document.getElementById('service-note').value.trim(),
-        estado: 'aprobado',
-        createdAt: Date.now()
-      };
-
+      const info = getComisionInfo(activeServiceId);
       try {
-        if (useLocalFallback) {
-          state.serviceBookings.push({ id: 'sv_' + Date.now(), ...payload });
-          saveLocal();
-        } else {
-          await addDoc(collection(db, 'reservas_servicios'), payload);
-        }
-        document.getElementById('service-booking-form').reset();
-        showToast('Reserva confirmada correctamente.', 'success');
+        await addDoc(collection(db, 'reservas_servicios'), {
+          serviceId: activeServiceId,
+          serviceNombre: info.label,
+          fecha,
+          hora: selectedServiceSlot,
+          grado: document.getElementById('sv-grado').value,
+          unidad: document.getElementById('sv-unidad').value,
+          nombre: document.getElementById('sv-nombre').value.trim(),
+          celular: document.getElementById('sv-celular').value.trim(),
+          rut: currentUser.rut,
+          nota: document.getElementById('service-note').value.trim(),
+          uid: auth.currentUser.uid,
+          creadoEn: serverTimestamp()
+        });
+        showToast('Reserva confirmada.', 'success');
+        document.getElementById('service-note').value = '';
         window.switchTab('bookings');
       } catch (err) {
         console.error(err);
@@ -1774,605 +1740,577 @@
     // ==================== MÓDULO RANCHO / ALMUERZO ====================
     window.openRanchoModule = function() {
       const dateInput = document.getElementById('rancho-date-input');
-      dateInput.min = addDaysStr(0);
-      dateInput.value = addDaysStr(1);
-      fillApplicantFields('rn');
-      showOnlyView('view-rancho');
+      dateInput.min = getTodayISO();
+      dateInput.value = getTodayISO();
+      renderApplicantFields('rn-applicant-fields', 'rn');
+
+      hideAllViews();
+      document.getElementById('view-rancho').classList.remove('hidden');
       window.refreshRanchoView();
+      lucide.createIcons();
     };
 
     window.refreshRanchoView = function() {
-      const dateStr = document.getElementById('rancho-date-input').value || addDaysStr(1);
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const dayOfWeek = new Date(y, m - 1, d).getDay();
-      const menus = state.ranchoMenus || getDefaultRanchoMenus();
+      const dateVal = document.getElementById('rancho-date-input').value || getTodayISO();
+      const [y, m, d] = dateVal.split('-').map(Number);
+      const dayOfWeek = new Date(y, m - 1, d).getDay(); // 1=Lunes..5=Viernes
 
-      const dayTitleEl = document.getElementById('rancho-selected-day-title');
-      const dayMenuEl = document.getElementById('rancho-selected-day-menu');
+      const dayTitle = document.getElementById('rancho-selected-day-title');
+      const dayMenu = document.getElementById('rancho-selected-day-menu');
 
       if (dayOfWeek >= 1 && dayOfWeek <= 5) {
-        dayTitleEl.textContent = `Menú del ${WEEKDAY_NAMES[dayOfWeek]}`;
-        dayMenuEl.textContent = menus[dayOfWeek] || 'Por definir';
+        dayTitle.textContent = `Menú ${DAY_NAMES[dayOfWeek]}`;
+        dayMenu.textContent = weeklyMenu[dayOfWeek] || 'Sin minuta publicada';
       } else {
-        dayTitleEl.textContent = 'Fin de semana';
-        dayMenuEl.textContent = 'Sin servicio regular de rancho sábado y domingo.';
+        dayTitle.textContent = 'Fin de semana';
+        dayMenu.textContent = 'El servicio de Rancho opera de Lunes a Viernes.';
       }
 
-      const listEl = document.getElementById('rancho-weekly-menu-list');
-      listEl.innerHTML = [1, 2, 3, 4, 5].map(num => {
-        const isSelected = num === dayOfWeek;
-        return `
-          <div class="rounded-xl px-3 py-2 border text-xs transition ${
-            isSelected
-              ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-              : 'bg-white border-slate-200/80 text-slate-700'
-          }">
-            <span class="font-extrabold ${isSelected ? 'text-emerald-700' : 'text-slate-900'}">${WEEKDAY_NAMES[num]}:</span>
-            <span class="ml-1">${escapeHtml(menus[num] || 'Por definir')}</span>
-          </div>
-        `;
-      }).join('');
+      // Renderizar lista semanal
+      const list = document.getElementById('rancho-weekly-menu-list');
+      list.innerHTML = [1, 2, 3, 4, 5].map(num => `
+        <div class="p-2.5 rounded-xl border ${num === dayOfWeek ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-100'} text-xs">
+          <span class="font-extrabold text-slate-900">${DAY_NAMES[num]}:</span>
+          <span class="text-slate-600">${escapeHtml(weeklyMenu[num] || '')}</span>
+        </div>
+      `).join('');
 
-      const already = state.ranchoBookings.some(r => r.fecha === dateStr && r.rutClean === state.currentUser?.rutClean);
+      // Revisar si ya está inscrito ese día
+      const already = ranchoBookings.some(b =>
+        b.fecha === dateVal && (b.uid === auth.currentUser.uid || b.rut === currentUser.rut)
+      );
+      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
       document.getElementById('rancho-already-booked').classList.toggle('hidden', !already);
-      document.getElementById('rancho-booking-form').classList.toggle('hidden', already);
-      lucide.createIcons();
+      document.getElementById('rancho-booking-form').classList.toggle('hidden', already || isWeekend);
     };
 
     document.getElementById('rancho-booking-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const dateStr = document.getElementById('rancho-date-input').value;
-      if (!dateStr) return;
-
-      const applicant = readApplicantFields('rn');
-      const payload = {
-        uid: auth?.currentUser?.uid || 'local',
-        fecha: dateStr,
-        ...applicant,
-        estado: 'aprobado',
-        createdAt: Date.now()
-      };
+      const fecha = document.getElementById('rancho-date-input').value;
+      if (!fecha) return;
 
       try {
-        if (useLocalFallback) {
-          state.ranchoBookings.push({ id: 'rn_' + Date.now(), ...payload });
-          saveLocal();
-        } else {
-          await addDoc(collection(db, 'rancho_almuerzos'), payload);
-        }
-        showToast('Almuerzo confirmado en Rancho.', 'success');
+        await addDoc(collection(db, 'rancho_almuerzos'), {
+          fecha,
+          grado: document.getElementById('rn-grado').value,
+          unidad: document.getElementById('rn-unidad').value,
+          nombre: document.getElementById('rn-nombre').value.trim(),
+          celular: document.getElementById('rn-celular').value.trim(),
+          rut: currentUser.rut,
+          uid: auth.currentUser.uid,
+          creadoEn: serverTimestamp()
+        });
+        showToast('Almuerzo confirmado.', 'success');
         window.refreshRanchoView();
       } catch (err) {
         console.error(err);
-        showToast('No se pudo inscribir el almuerzo.', 'error');
+        showToast('Error al inscribir almuerzo.', 'error');
       }
     });
 
-    // ==================== MIS RESERVAS ====================
+    // ==================== MIS RESERVAS Y TICKETS ====================
     function renderMyBookings() {
-      const u = state.currentUser;
-      if (!u) return;
-
-      const mineSpaces = state.spaceBookings.filter(b => b.rutClean === u.rutClean || b.uid === auth?.currentUser?.uid).map(b => ({ ...b, tipo: 'espacio' }));
-      const mineServices = state.serviceBookings.filter(b => b.rutClean === u.rutClean || b.uid === auth?.currentUser?.uid).map(b => ({ ...b, espacioNombre: b.serviceNombre, tipo: 'servicio' }));
-      const mineRancho = state.ranchoBookings.filter(b => b.rutClean === u.rutClean || b.uid === auth?.currentUser?.uid).map(b => ({ ...b, espacioNombre: 'Rancho / Almuerzo', tipo: 'rancho' }));
-
-      const all = [...mineSpaces, ...mineServices, ...mineRancho].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      state.myBookingsCache = all;
-
       const container = document.getElementById('my-bookings-list');
+      const uid = auth && auth.currentUser ? auth.currentUser.uid : '';
+
+      const mySpaces = spaceBookings
+        .filter(b => b.uid === uid || b.rut === currentUser.rut)
+        .map(b => ({ ...b, _type: 'space', _col: 'solicitudes_espacios' }));
+      const myServices = serviceBookings
+        .filter(b => b.uid === uid || b.rut === currentUser.rut)
+        .map(b => ({ ...b, _type: 'service', _col: 'reservas_servicios' }));
+      const myRancho = ranchoBookings
+        .filter(b => b.uid === uid || b.rut === currentUser.rut)
+        .map(b => ({ ...b, _type: 'rancho', _col: 'rancho_almuerzos' }));
+
+      const all = [...mySpaces, ...myServices, ...myRancho].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+
       if (all.length === 0) {
-        container.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 border border-slate-200">Aún no tienes reservas registradas.</div>';
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+            <i data-lucide="calendar-x" class="w-8 h-8 text-slate-300 mx-auto"></i>
+            <p class="text-xs font-bold text-slate-500">Aún no tienes reservas registradas.</p>
+          </div>
+        `;
+        lucide.createIcons();
         return;
       }
 
-      container.innerHTML = all.map((item, idx) => `
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(item.espacioNombre)}</h4>
-              <p class="text-xs text-slate-500 capitalize">${escapeHtml(formatDateHuman(item.fecha))}${item.bloque ? ` • ${escapeHtml(item.bloque)}` : ''}</p>
+      container.innerHTML = all.map(item => {
+        const title = item._type === 'space'
+          ? item.espacioNombre
+          : item._type === 'service'
+            ? `${item.serviceNombre} (${item.hora} hrs)`
+            : 'Rancho / Almuerzo';
+
+        const badge = item._type === 'space'
+          ? (item.estado === 'aprobada'
+              ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">Aprobada</span>'
+              : item.estado === 'rechazada'
+                ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">Rechazada</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">Pendiente</span>')
+          : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold">Confirmada</span>';
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-extrabold text-slate-900 text-xs">${escapeHtml(title)}</div>
+                <div class="text-[11px] text-slate-500 capitalize">${escapeHtml(formatReadableDate(item.fecha))}</div>
+              </div>
+              ${badge}
             </div>
-            ${getStatusBadgeHtml(item.estado)}
+            <div class="flex items-center gap-2 pt-1">
+              <button onclick="openTicket('${escapeHtml(item._type)}','${escapeHtml(item.id)}')" class="flex-1 py-2 rounded-xl bg-slate-900 text-white font-bold text-[11px]">Ver Ticket</button>
+              <button onclick="cancelBooking('${escapeHtml(item._col)}','${escapeHtml(item.id)}')" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 font-bold text-[11px]">Cancelar</button>
+            </div>
           </div>
-          <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
-            <button onclick="openTicketByIndex(${idx})" class="flex-1 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5">
-              <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
-              <span>Ver Ticket</span>
-            </button>
-            <button onclick="confirmCancelBooking('${item.tipo}', '${escapeHtml(item.id)}')" class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">
-              Cancelar
-            </button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
       lucide.createIcons();
     }
 
-    window.openTicketByIndex = function(idx) {
-      const item = state.myBookingsCache[idx];
+    window.openTicket = function(type, id) {
+      const list = type === 'space' ? spaceBookings : type === 'service' ? serviceBookings : ranchoBookings;
+      const item = list.find(x => x.id === id);
       if (!item) return;
-      document.getElementById('ticket-title').textContent = item.espacioNombre;
-      document.getElementById('ticket-body').innerHTML = `
-        <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-400">Estado</span><span>${getStatusBadgeHtml(item.estado)}</span></div>
-        <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-400">Fecha</span><span class="font-bold capitalize">${escapeHtml(formatDateHuman(item.fecha))}</span></div>
-        ${item.bloque ? `<div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-400">Bloque</span><span class="font-bold">${escapeHtml(item.bloque)}</span></div>` : ''}
-        <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-400">Titular</span><span class="font-bold">${escapeHtml(item.grado)} ${escapeHtml(item.nombre)}</span></div>
-        <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-400">RUT</span><span class="font-mono font-bold">${escapeHtml(item.rut)}</span></div>
-        <div class="flex justify-between py-1.5"><span class="text-slate-400">Unidad</span><span class="font-bold">${escapeHtml(item.unidad)}</span></div>
-      `;
+
+      document.getElementById('ticket-title').textContent =
+        type === 'space' ? item.espacioNombre : type === 'service' ? item.serviceNombre : 'Rancho / Almuerzo';
+
+      const rows = [
+        ['Fecha', formatReadableDate(item.fecha)],
+        type === 'service' ? ['Bloque', `${item.hora} hrs`] : null,
+        ['Solicitante', `${item.grado || ''} ${item.nombre || ''}`],
+        ['Unidad', item.unidad || ''],
+        ['RUT', item.rut || ''],
+        type === 'space' ? ['Estado', (item.estado || 'pendiente').toUpperCase()] : ['Estado', 'CONFIRMADA'],
+        type === 'space' ? ['Motivo', item.motivo || ''] : null,
+        ['Código', item.id.slice(0, 8).toUpperCase()]
+      ].filter(Boolean);
+
+      document.getElementById('ticket-body').innerHTML = rows.map(([k, v]) => `
+        <div class="flex justify-between gap-2 py-1 border-b border-slate-100">
+          <span class="text-slate-400 font-semibold">${escapeHtml(k)}</span>
+          <span class="font-bold text-slate-900 text-right">${escapeHtml(v)}</span>
+        </div>
+      `).join('');
+
       document.getElementById('ticket-modal').classList.remove('hidden');
       lucide.createIcons();
     };
 
-    window.confirmCancelBooking = function(tipo, id) {
-      openConfirmModal('Cancelar Reserva', '¿Seguro que deseas eliminar esta reserva?', async () => {
-        const colMap = { espacio: 'solicitudes_espacios', servicio: 'reservas_servicios', rancho: 'rancho_almuerzos' };
+    window.cancelBooking = function(colName, docId) {
+      openConfirm('Cancelar reserva', '¿Seguro que deseas eliminar esta reserva?', async () => {
         try {
-          if (useLocalFallback) {
-            if (tipo === 'espacio') state.spaceBookings = state.spaceBookings.filter(b => b.id !== id);
-            if (tipo === 'servicio') state.serviceBookings = state.serviceBookings.filter(b => b.id !== id);
-            if (tipo === 'rancho') state.ranchoBookings = state.ranchoBookings.filter(b => b.id !== id);
-            saveLocal();
-            refreshActiveView();
-          } else {
-            await deleteDoc(doc(db, colMap[tipo], id));
-          }
-          showToast('Reserva eliminada.', 'info');
+          await deleteDoc(doc(db, colName, docId));
+          showToast('Reserva eliminada.', 'success');
         } catch (err) {
           console.error(err);
-          showToast('No tienes permisos para eliminar esta reserva.', 'error');
+          showToast('No se pudo eliminar la reserva.', 'error');
         }
       });
     };
 
-    // ==================== PANEL ADMINISTRADOR / ENCARGADOS ====================
-    window.switchAdminSubtab = function(subtab) {
-      state.adminSubtab = subtab;
+    // ==================== PANEL ADMINISTRADOR Y ENCARGADOS ====================
+    function configureAdminSubtabs() {
+      const isSuper = currentUser.role === 'superadmin';
+      const perms = new Set(currentUser.comisiones || []);
+
+      document.getElementById('admin-panel-title').textContent = isSuper ? 'Panel Administración' : 'Panel Encargado';
+      document.getElementById('admin-role-badge').textContent = isSuper ? 'Super Admin' : 'Encargado';
+
+      const showRancho = isSuper || perms.has('rancho');
+      const showEspacios = isSuper || ['quincho_1', 'quincho_2', 'quincho_3', 'club_martes'].some(id => perms.has(id));
+      const showServicios = isSuper || ['futbol', 'tenis', 'peluqueria', 'sastreria'].some(id => perms.has(id));
+
+      document.getElementById('admin-tab-rancho').classList.toggle('hidden', !showRancho);
+      document.getElementById('admin-tab-espacios').classList.toggle('hidden', !showEspacios);
+      document.getElementById('admin-tab-servicios').classList.toggle('hidden', !showServicios);
+      document.getElementById('admin-tab-nomina').classList.toggle('hidden', !isSuper);
+      document.getElementById('admin-tab-encargados').classList.toggle('hidden', !isSuper);
+
+      if (showRancho) activeAdminSubtab = 'rancho';
+      else if (showEspacios) activeAdminSubtab = 'espacios';
+      else if (showServicios) activeAdminSubtab = 'servicios';
+      else if (isSuper) activeAdminSubtab = 'nomina';
+
+      document.getElementById('admin-rancho-date').value = getTodayISO();
+      document.getElementById('admin-services-date').value = getTodayISO();
+    }
+
+    window.switchAdminSubtab = function(tab) {
+      activeAdminSubtab = tab;
       ['rancho', 'espacios', 'servicios', 'nomina', 'encargados'].forEach(t => {
         const btn = document.getElementById(`admin-tab-${t}`);
-        if (!btn) return;
-        const isHidden = btn.classList.contains('hidden');
-        btn.className = `${isHidden ? 'hidden ' : ''}flex-1 min-w-[68px] py-2 px-2 rounded-xl text-xs transition ${
-          t === subtab ? 'font-bold bg-white text-slate-900 shadow-sm' : 'font-semibold text-slate-500'
-        }`;
-        document.getElementById(`admin-panel-${t}`).classList.toggle('hidden', t !== subtab);
+        const panel = document.getElementById(`admin-panel-${t}`);
+        if (t === tab) {
+          btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+          btn.classList.remove('text-slate-500');
+          panel.classList.remove('hidden');
+        } else {
+          btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('text-slate-500');
+          panel.classList.add('hidden');
+        }
       });
 
-      if (subtab === 'rancho') {
-        const d = document.getElementById('admin-rancho-date');
-        if (!d.value) d.value = addDaysStr(1);
-        window.renderAdminRancho();
-      } else if (subtab === 'espacios') {
-        renderAdminSpaces();
-      } else if (subtab === 'servicios') {
-        const d = document.getElementById('admin-services-date');
-        if (!d.value) d.value = addDaysStr(0);
-        window.renderAdminServices();
-      } else if (subtab === 'nomina' && isSuperAdmin()) {
-        window.renderAdminNomina();
-      } else if (subtab === 'encargados' && isSuperAdmin()) {
-        renderAdminEncargados();
-      }
+      if (tab === 'rancho') window.renderAdminRancho();
+      if (tab === 'espacios') renderAdminSpaces();
+      if (tab === 'servicios') window.renderAdminServices();
+      if (tab === 'nomina') window.renderAdminNomina();
+      if (tab === 'encargados') renderAdminEncargados();
+      lucide.createIcons();
     };
 
+    // --- Admin Rancho ---
     window.renderAdminRancho = function() {
-      if (!canManageComision('rancho')) return;
-      const dateStr = document.getElementById('admin-rancho-date').value || addDaysStr(1);
-      const filtered = state.ranchoBookings.filter(r => r.fecha === dateStr);
+      const fecha = document.getElementById('admin-rancho-date').value || getTodayISO();
+      const filtered = ranchoBookings.filter(b => b.fecha === fecha);
       document.getElementById('admin-rancho-total').textContent = filtered.length;
 
-      const byUnit = {};
-      filtered.forEach(r => { byUnit[r.unidad || 'Otra'] = (byUnit[r.unidad || 'Otra'] || 0) + 1; });
-
-      const ctx = document.getElementById('rancho-chart');
+      // Gráfica por unidad
+      const counts = {};
+      filtered.forEach(b => {
+        const u = b.unidad || 'Sin unidad';
+        counts[u] = (counts[u] || 0) + 1;
+      });
+      const ctx = document.getElementById('rancho-chart').getContext('2d');
       if (ranchoChartInstance) ranchoChartInstance.destroy();
       ranchoChartInstance = new Chart(ctx, {
         type: 'bar',
         data: {
-          labels: Object.keys(byUnit).length ? Object.keys(byUnit) : ['Sin registros'],
-          datasets: [{ label: 'Comensales', data: Object.keys(byUnit).length ? Object.values(byUnit) : [0], backgroundColor: '#0f172a', borderRadius: 8 }]
+          labels: Object.keys(counts),
+          datasets: [{
+            label: 'Comensales',
+            data: Object.values(counts),
+            backgroundColor: '#f59e0b',
+            borderRadius: 6
+          }]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
       });
 
-      const listEl = document.getElementById('admin-rancho-list');
-      if (!filtered.length) {
-        listEl.innerHTML = '<div class="bg-white rounded-2xl p-4 text-center text-xs text-slate-400 border border-slate-200">Sin comensales para esta fecha.</div>';
+      const list = document.getElementById('admin-rancho-list');
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-slate-200">Sin inscritos para esta fecha.</div>';
         return;
       }
 
-      listEl.innerHTML = filtered.map(r => `
-        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-between gap-2">
+      list.innerHTML = filtered.map(b => `
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="font-bold text-slate-900 text-xs truncate">${escapeHtml(r.grado)} ${escapeHtml(r.nombre)}</div>
-            <div class="text-[11px] text-slate-500 font-mono">${escapeHtml(r.rut)} • ${escapeHtml(r.unidad)}</div>
+            <div class="font-bold text-xs text-slate-900 truncate">${escapeHtml(b.grado)} ${escapeHtml(b.nombre)}</div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(b.unidad)} • ${escapeHtml(b.rut)}</div>
           </div>
-          <button onclick="confirmCancelBooking('rancho', '${escapeHtml(r.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600 shrink-0" title="Eliminar">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
+          <button onclick="cancelBooking('rancho_almuerzos','${escapeHtml(b.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
         </div>
       `).join('');
       lucide.createIcons();
     };
 
     window.openEditMenuModal = function() {
-      if (!canManageComision('rancho')) return showToast('Sin permisos para editar el menú.', 'error');
-      const m = state.ranchoMenus || getDefaultRanchoMenus();
       for (let i = 1; i <= 5; i++) {
-        document.getElementById(`menu-day-${i}`).value = m[i] || '';
+        document.getElementById(`menu-day-${i}`).value = weeklyMenu[i] || '';
       }
       document.getElementById('menu-modal').classList.remove('hidden');
+      lucide.createIcons();
     };
 
     document.getElementById('menu-edit-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!canManageComision('rancho')) return;
-      const updated = {};
-      for (let i = 1; i <= 5; i++) {
-        updated[i] = document.getElementById(`menu-day-${i}`).value.trim();
-      }
+      const updated = {
+        1: document.getElementById('menu-day-1').value.trim(),
+        2: document.getElementById('menu-day-2').value.trim(),
+        3: document.getElementById('menu-day-3').value.trim(),
+        4: document.getElementById('menu-day-4').value.trim(),
+        5: document.getElementById('menu-day-5').value.trim()
+      };
       try {
-        if (useLocalFallback) {
-          state.ranchoMenus = updated;
-          saveLocal();
-        } else {
-          await setDoc(doc(db, 'configuracion', 'rancho_menus'), updated);
-        }
+        await setDoc(doc(db, 'configuracion', 'rancho_menu'), updated);
         window.closeModal('menu-modal');
-        showToast('Minuta semanal publicada en vivo.', 'success');
+        showToast('Minuta semanal publicada.', 'success');
       } catch (err) {
         console.error(err);
-        showToast('No tienes permisos para actualizar la minuta.', 'error');
+        showToast('Sin permisos o error al guardar la minuta.', 'error');
       }
     });
 
     window.exportRanchoCSV = function() {
-      const dateStr = document.getElementById('admin-rancho-date').value || addDaysStr(1);
-      const dayList = state.ranchoBookings.filter(r => r.fecha === dateStr);
-      if (dayList.length === 0) return showToast('No hay comensales para exportar en esta fecha.', 'error');
+      const fecha = document.getElementById('admin-rancho-date').value || getTodayISO();
+      const filtered = ranchoBookings.filter(b => b.fecha === fecha);
+      if (filtered.length === 0) return showToast('No hay inscritos para exportar.', 'info');
 
-      const header = 'Fecha,Grado,Nombre,RUT,Celular,Unidad\n';
-      const rows = dayList.map(r => [
-        sanitizeCsvCell(r.fecha),
-        sanitizeCsvCell(r.grado),
-        sanitizeCsvCell(r.nombre),
-        sanitizeCsvCell(r.rut),
-        sanitizeCsvCell(r.celular),
-        sanitizeCsvCell(r.unidad)
-      ].join(',')).join('\n');
-
-      const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+      const header = ['Fecha', 'RUT', 'Grado', 'Nombre', 'Unidad', 'Celular'].map(sanitizeCsvCell).join(',');
+      const rows = filtered.map(b => [b.fecha, b.rut, b.grado, b.nombre, b.unidad, b.celular].map(sanitizeCsvCell).join(','));
+      const csvContent = '\uFEFF' + [header, ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `rancho_jal_${dateStr}.csv`;
+      a.download = `rancho_${fecha}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     };
 
+    // --- Admin Espacios ---
     function renderAdminSpaces() {
-      const list = state.spaceBookings
-        .filter(b => canManageComision(b.espacioId))
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const list = document.getElementById('admin-spaces-list');
+      const isSuper = currentUser.role === 'superadmin';
+      const allowed = new Set(currentUser.comisiones || []);
 
-      const container = document.getElementById('admin-spaces-list');
-      if (!list.length) {
-        container.innerHTML = '<div class="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-slate-200">No hay solicitudes de espacios asignados.</div>';
+      const filtered = spaceBookings
+        .filter(b => isSuper || allowed.has(b.espacioId))
+        .sort((a, b) => {
+          const order = { pendiente: 0, aprobada: 1, rechazada: 2 };
+          return (order[a.estado] ?? 3) - (order[b.estado] ?? 3) || (b.fecha || '').localeCompare(a.fecha || '');
+        });
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200">No hay solicitudes de espacios.</div>';
         return;
       }
 
-      container.innerHTML = list.map(b => {
-        const safeHref = typeof b.listaInvitadosData === 'string' && b.listaInvitadosData.startsWith('data:')
-          ? b.listaInvitadosData
-          : '';
-        return `
-          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(b.espacioNombre)}</h4>
-                <p class="text-xs font-semibold text-emerald-600 capitalize">${escapeHtml(formatDateHuman(b.fecha))}</p>
-              </div>
-              ${getStatusBadgeHtml(b.estado)}
+      list.innerHTML = filtered.map(b => `
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5 shadow-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-xs text-slate-900">${escapeHtml(b.espacioNombre)}</div>
+              <div class="text-[11px] font-semibold text-indigo-700 capitalize">${escapeHtml(formatReadableDate(b.fecha))}</div>
             </div>
-            <div class="text-xs text-slate-600 space-y-0.5 bg-slate-50 p-2.5 rounded-xl">
-              <div><strong>Solicitante:</strong> ${escapeHtml(b.grado)} ${escapeHtml(b.nombre)} (${escapeHtml(b.unidad)})</div>
-              <div><strong>RUT / Cel:</strong> <span class="font-mono">${escapeHtml(b.rut)}</span> • ${escapeHtml(b.celular)}</div>
-              <div><strong>Evento:</strong> ${escapeHtml(b.motivo)} (${escapeHtml(b.asistentes)} pers.)</div>
-            </div>
-            ${safeHref ? `
-              <a href="${safeHref}" download="${escapeHtml(b.listaInvitadosNombre || 'lista_invitados')}" class="w-full py-2 px-3 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-xs flex items-center justify-center gap-1.5">
-                <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
-                <span class="truncate">Descargar lista: ${escapeHtml(b.listaInvitadosNombre || 'Archivo')}</span>
-              </a>
-            ` : ''}
-            ${b.estado === 'pendiente' ? `
-              <div class="grid grid-cols-2 gap-2 pt-1">
-                <button onclick="updateSpaceStatus('${escapeHtml(b.id)}', 'aprobado')" class="py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs">Aprobar</button>
-                <button onclick="updateSpaceStatus('${escapeHtml(b.id)}', 'rechazado')" class="py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs">Rechazar</button>
-              </div>
-            ` : ''}
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+              b.estado === 'aprobada' ? 'bg-emerald-100 text-emerald-700'
+              : b.estado === 'rechazada' ? 'bg-rose-100 text-rose-700'
+              : 'bg-amber-100 text-amber-800'
+            }">${escapeHtml(b.estado)}</span>
           </div>
-        `;
-      }).join('');
+          <div class="text-[11px] text-slate-600 space-y-0.5">
+            <div><strong>Solicitante:</strong> ${escapeHtml(b.grado)} ${escapeHtml(b.nombre)} (${escapeHtml(b.unidad)})</div>
+            <div><strong>Motivo:</strong> ${escapeHtml(b.motivo)} • <strong>Asistentes:</strong> ${escapeHtml(b.asistentes)} • <strong>Cel:</strong> ${escapeHtml(b.celular)}</div>
+          </div>
+          ${b.archivoData ? `
+            <a href="${escapeHtml(b.archivoData)}" download="${escapeHtml(b.archivoNombre || 'invitados')}" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 underline">
+              <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+              <span>Descargar lista: ${escapeHtml(b.archivoNombre || 'archivo')}</span>
+            </a>
+          ` : ''}
+          <div class="flex items-center gap-2 pt-1">
+            ${b.estado !== 'aprobada' ? `<button onclick="updateSpaceStatus('${escapeHtml(b.id)}','aprobada')" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white font-bold text-[11px]">Aprobar</button>` : ''}
+            ${b.estado !== 'rechazada' ? `<button onclick="updateSpaceStatus('${escapeHtml(b.id)}','rechazada')" class="flex-1 py-2 rounded-xl bg-amber-100 text-amber-900 font-bold text-[11px]">Rechazar</button>` : ''}
+            <button onclick="cancelBooking('solicitudes_espacios','${escapeHtml(b.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+      `).join('');
       lucide.createIcons();
     }
 
     window.updateSpaceStatus = async function(id, estado) {
       try {
-        if (useLocalFallback) {
-          const item = state.spaceBookings.find(b => b.id === id);
-          if (item) item.estado = estado;
-          saveLocal();
-          renderAdminSpaces();
-        } else {
-          await updateDoc(doc(db, 'solicitudes_espacios', id), { estado });
-        }
+        await updateDoc(doc(db, 'solicitudes_espacios', id), { estado });
         showToast(`Solicitud marcada como ${estado}.`, 'success');
       } catch (err) {
         console.error(err);
-        showToast('No tienes permisos para modificar esta solicitud.', 'error');
+        showToast('No tienes permisos para actualizar esta solicitud.', 'error');
       }
     };
 
+    // --- Admin Servicios ---
     window.renderAdminServices = function() {
-      const dateStr = document.getElementById('admin-services-date').value || addDaysStr(0);
-      const list = state.serviceBookings
-        .filter(b => b.fecha === dateStr && canManageComision(b.serviceId))
-        .sort((a, b) => (a.bloque || '').localeCompare(b.bloque || ''));
+      const fecha = document.getElementById('admin-services-date').value || getTodayISO();
+      const isSuper = currentUser.role === 'superadmin';
+      const allowed = new Set(currentUser.comisiones || []);
+      const filtered = serviceBookings
+        .filter(b => b.fecha === fecha && (isSuper || allowed.has(b.serviceId)))
+        .sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
 
-      const container = document.getElementById('admin-services-list');
-      if (!list.length) {
-        container.innerHTML = '<div class="bg-white rounded-2xl p-4 text-center text-xs text-slate-400 border border-slate-200">Sin reservas para tus servicios en esta fecha.</div>';
+      const list = document.getElementById('admin-services-list');
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200">Sin reservas para esta fecha.</div>';
         return;
       }
 
-      container.innerHTML = list.map(b => `
-        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-between gap-2">
+      list.innerHTML = filtered.map(b => `
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white text-[10px] font-bold">${escapeHtml(b.bloque)}</span>
-              <span class="font-bold text-slate-900 text-xs truncate">${escapeHtml(b.serviceNombre)}</span>
-            </div>
-            <div class="text-xs text-slate-700 mt-1 truncate">${escapeHtml(b.grado)} ${escapeHtml(b.nombre)} (${escapeHtml(b.unidad)})</div>
-            <div class="text-[11px] text-slate-400 font-mono">${escapeHtml(b.rut)} • ${escapeHtml(b.celular)}</div>
+            <div class="font-bold text-xs text-slate-900">${escapeHtml(b.serviceNombre)} • ${escapeHtml(b.hora)} hrs</div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(b.grado)} ${escapeHtml(b.nombre)} (${escapeHtml(b.unidad)})</div>
           </div>
-          <button onclick="confirmCancelBooking('servicio', '${escapeHtml(b.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600 shrink-0">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
+          <button onclick="cancelBooking('reservas_servicios','${escapeHtml(b.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
         </div>
       `).join('');
       lucide.createIcons();
     };
 
-    // ==================== GESTIÓN DE NÓMINA (SOLO SUPER ADMIN) ====================
-    window.renderAdminNomina = function() {
-      if (!isSuperAdmin()) return;
-      const q = (document.getElementById('admin-nomina-search').value || '').toLowerCase().trim();
-      const filtered = state.nomina.filter(u =>
-        !q ||
-        (u.nombre || '').toLowerCase().includes(q) ||
-        (u.rut || '').toLowerCase().includes(q) ||
-        (u.unidad || '').toLowerCase().includes(q) ||
-        (u.email || '').toLowerCase().includes(q)
-      );
+    // --- Admin Nómina (Solo Super Admin) ---
+    function populateNominaSelects() {
+      document.getElementById('nomina-grado').innerHTML = GRADOS.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+      document.getElementById('nomina-unit').innerHTML = UNIDADES.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+    }
 
-      const container = document.getElementById('admin-nomina-list');
-      if (!filtered.length) {
-        container.innerHTML = '<div class="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-slate-200">No hay funcionarios en nómina.</div>';
+    function renderComisionesCheckboxes(containerId, selected = []) {
+      const set = new Set(selected);
+      document.getElementById(containerId).innerHTML = COMISIONES_CATALOG.map(c => `
+        <label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+          <input type="checkbox" value="${escapeHtml(c.id)}" ${set.has(c.id) ? 'checked' : ''} class="rounded text-slate-900" />
+          <span class="truncate">${escapeHtml(c.label)}</span>
+        </label>
+      `).join('');
+    }
+
+    window.toggleAllNominaComisiones = function() {
+      const boxes = document.querySelectorAll('#nomina-comisiones-checks input[type="checkbox"]');
+      const allChecked = Array.from(boxes).every(b => b.checked);
+      boxes.forEach(b => { b.checked = !allChecked; });
+    };
+
+    window.renderAdminNomina = function() {
+      const q = (document.getElementById('admin-nomina-search').value || '').toLowerCase();
+      const filtered = nominaList.filter(p =>
+        `${p.rut} ${p.nombre} ${p.unidad} ${p.email || ''}`.toLowerCase().includes(q)
+      );
+      const list = document.getElementById('admin-nomina-list');
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200">Sin funcionarios encontrados.</div>';
         return;
       }
 
-      container.innerHTML = filtered.map(u => {
-        const coms = u.comisiones || [];
-        const comBadgesHtml = coms.length
-          ? coms.map(cid => {
-              const meta = COMISIONES_META.find(m => m.id === cid);
-              return `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">${escapeHtml(meta ? meta.label : cid)}</span>`;
-            }).join('')
-          : '<span class="text-[10px] text-rose-500 font-semibold">Sin comisiones</span>';
-
-        return `
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2 shadow-sm">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="font-bold text-slate-900 text-xs truncate">${escapeHtml(u.grado || '')} ${escapeHtml(u.nombre)}</div>
-                <div class="text-[11px] text-slate-500 font-mono">${escapeHtml(u.rut)} • ${escapeHtml(u.celular || '-')}</div>
-                <div class="text-[11px] text-slate-600 font-medium truncate">
-                  ${escapeHtml(u.unidad || '-')}
-                  ${u.email ? ` • <span class="text-emerald-700 font-semibold">${escapeHtml(u.email)}</span>` : ' • <span class="text-amber-600">Sin correo 2FA</span>'}
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="openEditNominaModal('${escapeHtml(u.id)}')" class="p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200" title="Editar">
-                  <i data-lucide="pencil" class="w-4 h-4"></i>
-                </button>
-                <button onclick="confirmDeleteNominaUser('${escapeHtml(u.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600" title="Eliminar">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-1 pt-1.5 border-t border-slate-100">
-              ${comBadgesHtml}
+      list.innerHTML = filtered.map(p => `
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-xs text-slate-900 truncate">${escapeHtml(p.grado)} ${escapeHtml(p.nombre)}</div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(p.rut)} • ${escapeHtml(p.unidad)}</div>
+            <div class="text-[10px] ${p.email ? 'text-emerald-700' : 'text-slate-400'} truncate">
+              ${p.email ? '2FA Correo: ' + escapeHtml(p.email) : 'Sin correo 2FA'} • ${(p.comisiones || []).length} comisiones
             </div>
           </div>
-        `;
-      }).join('');
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="editNomina('${escapeHtml(p.id)}')" class="p-2 rounded-xl bg-slate-100 text-slate-700"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button onclick="cancelBooking('nomina_habilitada','${escapeHtml(p.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </div>
+        </div>
+      `).join('');
       lucide.createIcons();
     };
 
     window.openAddNominaModal = function() {
+      editingNominaRut = null;
+      populateNominaSelects();
       document.getElementById('nomina-modal-title').textContent = 'Agregar Funcionario';
       document.getElementById('nomina-form').reset();
-      document.getElementById('nomina-rut').readOnly = false;
-      document.querySelectorAll('input[name="nomina-comision"]').forEach(cb => cb.checked = true);
+      document.getElementById('nomina-rut').disabled = false;
+      renderComisionesCheckboxes('nomina-comisiones-checks', ALL_COMISION_IDS);
       document.getElementById('nomina-modal').classList.remove('hidden');
+      lucide.createIcons();
     };
 
-    window.openEditNominaModal = function(id) {
-      const u = state.nomina.find(x => x.id === id);
-      if (!u) return;
+    window.editNomina = function(rutId) {
+      const p = nominaList.find(x => x.id === rutId);
+      if (!p) return;
+      editingNominaRut = rutId;
+      populateNominaSelects();
       document.getElementById('nomina-modal-title').textContent = 'Editar Funcionario';
-      document.getElementById('nomina-rut').value = u.rut || '';
-      document.getElementById('nomina-rut').readOnly = true;
-      document.getElementById('nomina-grado').value = u.grado || GRADOS[0];
-      document.getElementById('nomina-name').value = u.nombre || '';
-      document.getElementById('nomina-email').value = u.email || '';
-      document.getElementById('nomina-celular').value = u.celular || '';
-      document.getElementById('nomina-unit').value = u.unidad || UNIDADES[0];
-      const coms = u.comisiones || [];
-      document.querySelectorAll('input[name="nomina-comision"]').forEach(cb => {
-        cb.checked = coms.includes(cb.value);
-      });
+      document.getElementById('nomina-rut').value = p.rut || formatRut(rutId);
+      document.getElementById('nomina-rut').disabled = true;
+      document.getElementById('nomina-grado').value = p.grado || GRADOS[0];
+      document.getElementById('nomina-name').value = p.nombre || '';
+      document.getElementById('nomina-email').value = p.email || '';
+      document.getElementById('nomina-celular').value = p.celular || '';
+      document.getElementById('nomina-unit').value = p.unidad || UNIDADES[0];
+      renderComisionesCheckboxes('nomina-comisiones-checks', p.comisiones || []);
       document.getElementById('nomina-modal').classList.remove('hidden');
-    };
-
-    window.toggleAllNominaComisiones = function() {
-      const cbs = Array.from(document.querySelectorAll('input[name="nomina-comision"]'));
-      const allChecked = cbs.every(cb => cb.checked);
-      cbs.forEach(cb => cb.checked = !allChecked);
+      lucide.createIcons();
     };
 
     document.getElementById('nomina-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!isSuperAdmin()) return;
       const rawRut = document.getElementById('nomina-rut').value.trim();
-      if (!validateRut(rawRut)) return showToast('El RUT ingresado no es válido.', 'error');
+      const rutId = editingNominaRut || cleanRut(rawRut);
+      if (rutId.length < 7) return showToast('RUT inválido.', 'error');
 
-      const rutC = cleanRut(rawRut);
-      const selectedComisiones = Array.from(document.querySelectorAll('input[name="nomina-comision"]:checked')).map(cb => cb.value);
-
-      const payload = {
-        id: rutC,
-        rut: formatRut(rawRut),
-        rutClean: rutC,
-        grado: document.getElementById('nomina-grado').value,
-        nombre: document.getElementById('nomina-name').value.trim(),
-        email: document.getElementById('nomina-email').value.trim().toLowerCase(),
-        celular: document.getElementById('nomina-celular').value.trim(),
-        unidad: document.getElementById('nomina-unit').value,
-        rol: 'usuario',
-        comisiones: selectedComisiones,
-        activo: true
-      };
-
+      const comisiones = Array.from(document.querySelectorAll('#nomina-comisiones-checks input:checked')).map(i => i.value);
       try {
-        if (useLocalFallback) {
-          const idx = state.nomina.findIndex(u => u.id === rutC);
-          if (idx >= 0) state.nomina[idx] = payload;
-          else state.nomina.push(payload);
-          saveLocal();
-          window.renderAdminNomina();
-        } else {
-          await setDoc(doc(db, 'nomina_habilitada', rutC), payload);
-        }
+        await setDoc(doc(db, 'nomina_habilitada', rutId), {
+          rut: formatRut(rutId),
+          grado: document.getElementById('nomina-grado').value,
+          nombre: document.getElementById('nomina-name').value.trim(),
+          email: document.getElementById('nomina-email').value.trim().toLowerCase(),
+          celular: document.getElementById('nomina-celular').value.trim(),
+          unidad: document.getElementById('nomina-unit').value,
+          comisiones
+        }, { merge: true });
         window.closeModal('nomina-modal');
         showToast('Funcionario guardado en nómina.', 'success');
       } catch (err) {
         console.error(err);
-        showToast('Error al guardar en nómina.', 'error');
+        showToast('Error al guardar funcionario.', 'error');
       }
     });
-
-    window.confirmDeleteNominaUser = function(id) {
-      openConfirmModal('Eliminar de Nómina', '¿Revocar acceso a este funcionario?', async () => {
-        try {
-          if (useLocalFallback) {
-            state.nomina = state.nomina.filter(u => u.id !== id);
-            saveLocal();
-            window.renderAdminNomina();
-          } else {
-            await deleteDoc(doc(db, 'nomina_habilitada', id));
-          }
-          showToast('Funcionario eliminado de nómina.', 'info');
-        } catch (err) {
-          console.error(err);
-          showToast('Error al eliminar funcionario.', 'error');
-        }
-      });
-    };
 
     window.openBulkNominaModal = function() {
       document.getElementById('bulk-nomina-text').value = '';
       document.getElementById('bulk-nomina-modal').classList.remove('hidden');
+      lucide.createIcons();
     };
 
     window.processBulkNomina = async function() {
-      if (!isSuperAdmin()) return;
       const lines = document.getElementById('bulk-nomina-text').value.split('\n').map(l => l.trim()).filter(Boolean);
-      if (!lines.length) return showToast('Pega al menos una línea válida.', 'error');
+      if (lines.length === 0) return showToast('Pega al menos una línea.', 'info');
 
       let count = 0;
       for (const line of lines) {
-        const parts = line.split(/[;,]/).map(p => p.trim());
-        if (parts.length < 3) continue;
-        const [rawRut, grado, nombre, celular = '', unidad = 'JAL CMLR', email = ''] = parts;
-        if (!validateRut(rawRut)) continue;
-        const rutC = cleanRut(rawRut);
-        const payload = {
-          id: rutC,
-          rut: formatRut(rawRut),
-          rutClean: rutC,
+        const [rut, grado, nombre, celular, unidad, email] = line.split(';').map(s => (s || '').trim());
+        const rutId = cleanRut(rut);
+        if (rutId.length < 7 || !nombre) continue;
+        await setDoc(doc(db, 'nomina_habilitada', rutId), {
+          rut: formatRut(rutId),
           grado: grado || 'PAC',
           nombre,
-          email: email.toLowerCase(),
-          celular,
-          unidad,
-          rol: 'usuario',
-          comisiones: [...ALL_COMISION_IDS],
-          activo: true
-        };
-        if (useLocalFallback) {
-          const idx = state.nomina.findIndex(u => u.id === rutC);
-          if (idx >= 0) state.nomina[idx] = payload;
-          else state.nomina.push(payload);
-        } else {
-          await setDoc(doc(db, 'nomina_habilitada', rutC), payload);
-        }
-        count++;
-      }
-
-      if (useLocalFallback) {
-        saveLocal();
-        window.renderAdminNomina();
+          celular: celular || '',
+          unidad: unidad || 'JAL CMLR',
+          email: (email || '').toLowerCase(),
+          comisiones: [...ALL_COMISION_IDS]
+        }, { merge: true });
+        count += 1;
       }
       window.closeModal('bulk-nomina-modal');
-      showToast(`${count} funcionarios importados correctamente.`, 'success');
+      showToast(`Se importaron ${count} funcionarios.`, 'success');
     };
 
-    // ==================== GESTIÓN DE ENCARGADOS (SOLO SUPER ADMIN) ====================
+    // --- Admin Encargados de Comisión (Solo Super Admin) ---
     function renderAdminEncargados() {
-      if (!isSuperAdmin()) return;
-      const container = document.getElementById('admin-encargados-list');
-      if (!state.encargados.length) {
-        container.innerHTML = '<div class="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-slate-200">Aún no hay encargados asignados.</div>';
+      const list = document.getElementById('admin-encargados-list');
+      if (encargadosList.length === 0) {
+        list.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200">Aún no has creado Encargados de Comisión.</div>';
         return;
       }
 
-      container.innerHTML = state.encargados.map(enc => {
-        const coms = enc.comisiones || [];
-        const badges = coms.map(cid => {
-          const meta = COMISIONES_META.find(m => m.id === cid);
-          return `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">${escapeHtml(meta ? meta.label : cid)}</span>`;
-        }).join('');
-
+      list.innerHTML = encargadosList.map(enc => {
+        const labels = (enc.comisiones || []).map(id => getComisionInfo(id).label).join(', ');
         return `
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2 shadow-sm">
-            <div class="flex items-center justify-between gap-2">
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2">
+            <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <div class="font-bold text-slate-900 text-xs truncate">${escapeHtml(enc.nombre)}</div>
+                <div class="font-bold text-xs text-slate-900 truncate">${escapeHtml(enc.nombre)}</div>
                 <div class="text-[11px] text-slate-500 font-mono truncate">${escapeHtml(enc.email || enc.id)}</div>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="openEditEncargadoModal('${escapeHtml(enc.id)}')" class="p-2 rounded-xl bg-slate-100 text-slate-700" title="Editar permisos">
-                  <i data-lucide="pencil" class="w-4 h-4"></i>
-                </button>
-                <button onclick="confirmDeleteEncargado('${escapeHtml(enc.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600" title="Revocar">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${enc.activo !== false ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
+                ${enc.activo !== false ? 'Activo' : 'Suspendido'}
+              </span>
             </div>
-            <div class="flex flex-wrap gap-1 pt-1.5 border-t border-slate-100">${badges}</div>
+            <div class="text-[11px] text-amber-800 bg-amber-50 rounded-xl px-2.5 py-1.5">
+              <strong>Comisiones:</strong> ${escapeHtml(labels || 'Ninguna')}
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="editEncargado('${escapeHtml(enc.id)}')" class="flex-1 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold text-[11px]">Editar Permisos</button>
+              <button onclick="toggleEncargadoActive('${escapeHtml(enc.id)}', ${enc.activo === false})" class="px-3 py-2 rounded-xl bg-amber-100 text-amber-900 font-bold text-[11px]">${enc.activo !== false ? 'Suspender' : 'Activar'}</button>
+              <button onclick="cancelBooking('encargados','${escapeHtml(enc.id)}')" class="p-2 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
           </div>
         `;
       }).join('');
@@ -2380,45 +2318,55 @@
     }
 
     window.openAddEncargadoModal = function() {
+      editingEncargadoEmail = null;
       document.getElementById('encargado-modal-title').textContent = 'Nuevo Encargado de Comisión';
       document.getElementById('encargado-form').reset();
-      document.getElementById('enc-email').readOnly = false;
+      document.getElementById('enc-email').disabled = false;
       document.getElementById('enc-password-wrapper').classList.remove('hidden');
-      document.querySelectorAll('input[name="enc-comision"]').forEach(cb => cb.checked = false);
+      renderComisionesCheckboxes('enc-comisiones-checks', []);
       document.getElementById('encargado-modal').classList.remove('hidden');
+      lucide.createIcons();
     };
 
-    window.openEditEncargadoModal = function(emailId) {
-      const enc = state.encargados.find(x => x.id === emailId);
+    window.editEncargado = function(emailId) {
+      const enc = encargadosList.find(x => x.id === emailId);
       if (!enc) return;
-      document.getElementById('encargado-modal-title').textContent = 'Editar Permisos de Encargado';
+      editingEncargadoEmail = emailId;
+      document.getElementById('encargado-modal-title').textContent = 'Editar Encargado';
       document.getElementById('enc-nombre').value = enc.nombre || '';
-      document.getElementById('enc-email').value = enc.email || enc.id;
-      document.getElementById('enc-email').readOnly = true;
+      document.getElementById('enc-email').value = enc.email || emailId;
+      document.getElementById('enc-email').disabled = true;
       document.getElementById('enc-password').value = '';
       document.getElementById('enc-password-wrapper').classList.add('hidden');
-      const coms = enc.comisiones || [];
-      document.querySelectorAll('input[name="enc-comision"]').forEach(cb => {
-        cb.checked = coms.includes(cb.value);
-      });
+      renderComisionesCheckboxes('enc-comisiones-checks', enc.comisiones || []);
       document.getElementById('encargado-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.toggleEncargadoActive = async function(emailId, newState) {
+      try {
+        await updateDoc(doc(db, 'encargados', emailId), { activo: newState });
+        showToast(newState ? 'Encargado activado.' : 'Encargado suspendido.', 'success');
+      } catch (err) {
+        showToast('Error al actualizar estado.', 'error');
+      }
     };
 
     document.getElementById('encargado-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!isSuperAdmin()) return;
-
       const nombre = document.getElementById('enc-nombre').value.trim();
-      const email = document.getElementById('enc-email').value.trim().toLowerCase();
+      const email = (editingEncargadoEmail || document.getElementById('enc-email').value).trim().toLowerCase();
       const password = document.getElementById('enc-password').value;
-      const comisiones = Array.from(document.querySelectorAll('input[name="enc-comision"]:checked')).map(cb => cb.value);
+      const comisiones = Array.from(document.querySelectorAll('#enc-comisiones-checks input:checked')).map(i => i.value);
 
-      if (!comisiones.length) return showToast('Selecciona al menos una comisión para este encargado.', 'error');
+      if (comisiones.length === 0) {
+        return showToast('Selecciona al menos una comisión para este encargado.', 'error');
+      }
 
       try {
-        // Si ingresó contraseña inicial, crear la cuenta en Firebase Auth sin cerrar la sesión del Super Admin
-        if (!useLocalFallback && password && password.length >= 6) {
-          const secondaryApp = initializeApp(firebaseConfig, 'Secondary_' + Date.now());
+        // Si es nuevo y se ingresó contraseña, crear usuario en Firebase Auth usando una app secundaria para no cerrar la sesión del Super Admin
+        if (!editingEncargadoEmail && password) {
+          const secondaryApp = initializeApp(firebaseConfig, `sec-${Date.now()}`);
           const secondaryAuth = getAuth(secondaryApp);
           try {
             const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
@@ -2433,45 +2381,25 @@
           }
         }
 
-        const payload = { nombre, email, comisiones, activo: true, updatedAt: Date.now() };
-        if (useLocalFallback) {
-          const idx = state.encargados.findIndex(x => x.id === email);
-          if (idx >= 0) state.encargados[idx] = { id: email, ...payload };
-          else state.encargados.push({ id: email, ...payload });
-          saveLocal();
-          renderAdminEncargados();
-        } else {
-          await setDoc(doc(db, 'encargados', email), payload);
-        }
+        await setDoc(doc(db, 'encargados', email), {
+          nombre,
+          email,
+          comisiones,
+          activo: true
+        }, { merge: true });
 
         window.closeModal('encargado-modal');
-        showToast('Encargado guardado y permisos asignados.', 'success');
+        showToast('Encargado guardado correctamente.', 'success');
       } catch (err) {
         console.error(err);
-        showToast('Error al guardar encargado: ' + (err.message || ''), 'error');
+        showToast(`Error al guardar encargado (${err.code || 'error'}).`, 'error');
       }
     });
 
-    window.confirmDeleteEncargado = function(emailId) {
-      openConfirmModal('Revocar Encargado', `¿Quitar permisos de encargado a ${emailId}?`, async () => {
-        try {
-          if (useLocalFallback) {
-            state.encargados = state.encargados.filter(x => x.id !== emailId);
-            saveLocal();
-            renderAdminEncargados();
-          } else {
-            await deleteDoc(doc(db, 'encargados', emailId));
-          }
-          showToast('Permisos de encargado revocados.', 'info');
-        } catch (err) {
-          console.error(err);
-          showToast('Error al revocar encargado.', 'error');
-        }
-      });
-    };
-
     // ==================== ARRANQUE ====================
-    window.addEventListener('DOMContentLoaded', initApp);
+    window.addEventListener('DOMContentLoaded', () => {
+      initFirebase();
+    });
   </script>
 </body>
 </html>
